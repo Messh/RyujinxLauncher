@@ -415,6 +415,8 @@ class LauncherApp:
         if not self.assignments[slot_idx]["is_editing"]:
             # Selection confirmed
             log("INFO", f"Player {slot_idx + 1} profile confirmed -> {self.assignments[slot_idx]['profile_key']}")
+        else:
+            log("INFO", f"Player {slot_idx + 1} choosing a profile")
 
         self.refresh_grid()
 

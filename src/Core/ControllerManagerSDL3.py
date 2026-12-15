@@ -19,7 +19,8 @@ ID-based enumeration (SDL3 design):
 
 SDL3 key differences vs SDL2:
     - Button constants use SDL_GAMEPAD_BUTTON_* (physical position).
-      SDL_GAMEPAD_BUTTON_LABEL_* are display-only — wrong for GetGamepadButton.
+      SDL_GAMEPAD_BUTTON_LABEL_* are display-only — wrong for GetGamepadButton;
+      get_button_info() uses them to match the letters shown in the UI.
     - SDL_INIT_GAMECONTROLLER renamed to SDL_INIT_GAMEPAD.
     - SDL_GUIDToString replaces SDL_JoystickGetGUIDString (different signature).
     - SDL_Init returns bool (True = success) instead of int (0 = success).
@@ -198,8 +199,19 @@ class SDLManager:
 
     @staticmethod
     def get_button_info(event):
-        """Returns (button, which) from a gamepad button event."""
-        return event.gbutton.button, event.gbutton.which
+        """
+        Returns (button, which) from a gamepad button event.
+        SDL3 reports positions, but the UI asks for letters: on a Nintendo pad
+        "X" is the north button, not the west one. SDL2 already goes by letter.
+        """
+        button, which = event.gbutton.button, event.gbutton.which
+        label = sdl3.SDL_GetGamepadButtonLabel(sdl3.SDL_GetGamepadFromID(which), button)
+        return {
+            sdl3.SDL_GAMEPAD_BUTTON_LABEL_A: sdl3.SDL_GAMEPAD_BUTTON_SOUTH,
+            sdl3.SDL_GAMEPAD_BUTTON_LABEL_B: sdl3.SDL_GAMEPAD_BUTTON_EAST,
+            sdl3.SDL_GAMEPAD_BUTTON_LABEL_X: sdl3.SDL_GAMEPAD_BUTTON_WEST,
+            sdl3.SDL_GAMEPAD_BUTTON_LABEL_Y: sdl3.SDL_GAMEPAD_BUTTON_NORTH,
+        }.get(label, button), which
 
     @staticmethod
     def get_axis_motion_info(event):

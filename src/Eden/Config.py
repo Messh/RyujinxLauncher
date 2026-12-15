@@ -159,6 +159,20 @@ def _is_sdl_profile(profile):
     return any("engine:sdl" in v for v in profile.values())
 
 
+def _is_joycon_mapping(profile):
+    """
+    True for bindings written by a built-in Joy-Con profile, whatever the slot's
+    type says: the emulator can turn that player into a Pro Controller and save it
+    so. A/B/X/Y are not compared, _with_face() may have swapped them since.
+    """
+    def same(buttons):
+        pairs = [(t, s) for t, s in buttons.items()
+                 if s not in buttons and s not in ("button_a", "button_b", "button_x", "button_y")]
+        return all("engine:sdl" in profile.get(s, "") and profile.get(t) == profile[s]
+                   for t, s in pairs)
+    return any(same(spec["buttons"]) for spec in JOYCON_PROFILES.values())
+
+
 def read_controls(config_file):
     """{key: raw value} of [Controls], or {} if the file is missing/unreadable."""
     try:
@@ -198,6 +212,9 @@ def load_template(config_file):
         if items.get(prefix + TYPE_KEY, PRO_CONTROLLER).strip().strip('"') != PRO_CONTROLLER:
             continue
         profile = _profile_from_items(items, prefix)
+        if _is_joycon_mapping(profile):
+            log("INFO", "Joy-Con bindings on a Pro Controller, not used as default", f"player_{i}")
+            continue
         if _is_sdl_profile(profile):
             log("INFO", "Default mapping taken from", f"player_{i}")
             _save_template(config_file, profile)
@@ -231,9 +248,10 @@ def _cached_template(config_file):
     except Exception as e:
         log("WARNING", "Ignoring unreadable default mapping cache", e)
         return {}
-    if not isinstance(profile, dict) or not _is_sdl_profile(profile):
+    if not isinstance(profile, dict):
         return {}
-    return {str(k): str(v) for k, v in profile.items()}
+    profile = {str(k): str(v) for k, v in profile.items()}
+    return profile if _is_sdl_profile(profile) and not _is_joycon_mapping(profile) else {}
 
 
 def load_profiles(config_file, template):
@@ -442,6 +460,9 @@ def guid_fix(raw_hex):
 # only found when the launcher writes Eden's version. That version cannot be
 # computed here, but it can be learned: any GUID in qt-config.ini or input/*.ini
 # that equals the launcher's except for those bytes was written by Eden.
+# Byte 15 is the other moving part: on HIDAPI Nintendo pads SDL stores there the
+# type the pad answers (3 = Pro), or 0 when it does not answer in time, so one
+# slow reply changes the GUID. A known non-zero type always wins over 0.
 # Learned GUIDs are cached, because the player slot holding one is overwritten
 # as soon as another pad is assigned to it.
 # ----------------------------------------------------------------------------
@@ -450,8 +471,8 @@ GUID_CACHE_FILE = "EdenLauncher-guids.json"
 
 
 def _signature(guid):
-    """GUID with the product version (bytes 12-13) blanked out."""
-    return guid[:24] + "0000" + guid[28:]
+    """GUID without the product version (bytes 12-13) and, on HIDAPI, the type (15)."""
+    return guid[:24] + "0000" + (guid[28:30] + "00" if guid[28:30] == HIDAPI else guid[28:])
 
 
 def _cache_path(config_file):
@@ -489,9 +510,11 @@ def _known_guids(config_file, existing, profiles):
 def _eden_guid(guid, known, config_file):
     """
     The GUID Eden uses for this pad: a known one that differs from the
-    launcher's only in the product version, else the launcher's own.
+    launcher's only in the bytes _signature() blanks, else the launcher's own.
     """
-    candidates = [g for g in known.get(_signature(guid), []) if g != guid]
+    candidates = [g for g in known.get(_signature(guid), [])
+                  if g != guid and (g[30:] != "00" or guid[30:] == "00")]
+    candidates.sort(key=lambda g: g[30:] == "00")   # an answered type first
     if not candidates:
         return guid
 
@@ -575,6 +598,9 @@ def write_input(config_file, assignments, hardware, profiles, sdl3):
         for suffix, value in _profile_from_items(existing, prefix).items():
             if "engine:sdl" in value:
                 updates[prefix + suffix] = _retarget(value, guid, port)
+            elif suffix.startswith("button_"):
+                # a leftover key would make it a two-device player ("Any")
+                updates[prefix + suffix] = "[empty]"
         for suffix, value in profile.items():
             if suffix != TYPE_KEY:
                 updates[prefix + suffix] = _retarget(value, guid, port)

@@ -168,6 +168,10 @@ buttons in the emulator, the profiles follow your RL Default instead.
   good, save it as a profile in the emulator.
 * A pad in Switch mode (e.g. GameSir Cyclone 2) counts as a Switch Pro
   Controller. Two identical ones are told apart by connection order.
+* The emulator's Controls window does not show the launcher's profile name: the
+  **RL** profiles exist only in the launcher. Check the controller type (**Left
+  Joycon** / **Right Joycon**) and the input device (**Nintendo Switch Pro
+  Controller**) instead. **Any** there means the pad was not matched.
 * Keep **Enable raw input** off and the emulator's own **Pro Controller driver**
   (`enable_procon_driver`) off: the built-in mappings are for SDL's drivers.
 
