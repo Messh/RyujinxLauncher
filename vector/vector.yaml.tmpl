@@ -20,7 +20,9 @@ sources:
   emulator:
     type: file
     include: [@EMULATOR_LOGS@]
-    ignore_older_secs: 604800
+    ignore_older_secs: 3600 # not the old sessions: their lines would get today's time
+    fingerprint:
+      strategy: device_and_inode # many of these logs start with the same line
 
 transforms:
   # Overwriting a file makes Vector read part of the new one twice. Every line has its own time

@@ -74,6 +74,10 @@ function ConvertTo-Glob([string]$Dir, [string]$Pattern) {
     ConvertTo-YamlText ((($Dir -replace '[\[\]]', '[$0]') -replace '\\', '/') + '/' + $Pattern)
 }
 
+# src/<Name>Launcher.py. Other programs are also called *Launcher.exe
+$Launchers = 'Azahar', 'BizHawk', 'Cemu', 'Citron', 'Dolphin', 'DuckStation', 'Eden', 'Gopher64', 'MGBA',
+    'MelonDS', 'Mesen', 'PCSX2', 'PPSSPP', 'RetroArch', 'Ryujinx', 'Xemu', 'Yuzu'
+
 # Where the launchers write their logs, seen from the emulator folder (log_dir() in src/)
 $LogDirs = 'logs', 'user\log', 'User\Logs', 'portable\Logs', 'portable_data\logs'
 
@@ -86,7 +90,8 @@ function Find-LogDirs {
     $found = foreach ($folder in $roots) {
         if (-not (Test-Path -LiteralPath $folder -PathType Container)) { throw "Folder not found: $folder" }
         $files = @(Get-ChildItem -LiteralPath $folder -Recurse -File -Filter '*Launcher.*' -ErrorAction SilentlyContinue)
-        $exes = @($files | Where-Object { $_.Extension -eq '.exe' })
+        $exes = @($files | Where-Object { $_.Extension -eq '.exe' -and
+            $Launchers -contains ($_.BaseName -replace 'Launcher$', '') })
         Write-Host "$folder : $($exes.Count) launchers"
         foreach ($exe in $exes) {
             Write-Host "  $($exe.FullName)"
@@ -145,11 +150,17 @@ function Send-TestLine {
     Write-Host "OK: test line sent to $($Settings.VL_URL). Find it with: job:retro-launcher kind:test"
 }
 
+# Only ours: the PC may run Vector for something else too
+function Get-OwnProcess([string]$Name, [string]$Text) {
+    Get-CimInstance Win32_Process -Filter "Name='$Name'" |
+        Where-Object { $_.CommandLine -and $_.CommandLine.Contains($Text) }
+}
+
 function Stop-Vector {
     Stop-ScheduledTask -TaskName $Task -ErrorAction SilentlyContinue
-    Get-CimInstance Win32_Process -Filter "Name='vector.exe'" |
-        Where-Object { $_.CommandLine -and $_.CommandLine.Contains($Conf) } |
-        ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+    # First the loop of "run", which would start Vector again
+    @(Get-OwnProcess 'powershell.exe' "`"$PSCommandPath`" run") + @(Get-OwnProcess 'vector.exe' $Conf) |
+        ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 }
 
 function Assert-Admin {
@@ -169,14 +180,19 @@ switch ($Command) {
         Write-Config
         Stop-Vector
         Register-ScheduledTask -Force -TaskName $Task `
-            -Action (New-ScheduledTaskAction -Execute 'powershell.exe' -Argument `
-                "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$PSCommandPath`" run") `
+            -Action (New-ScheduledTaskAction -Execute 'conhost.exe' -Argument `
+                "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" run") `
             -Trigger (New-ScheduledTaskTrigger -AtLogOn -User $Me) `
             -Principal (New-ScheduledTaskPrincipal -UserId $Me -LogonType Interactive) `
             -Settings (New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
                 -ExecutionTimeLimit ([TimeSpan]::Zero)) | Out-Null
         Start-ScheduledTask -TaskName $Task
-        Write-Host 'Vector installed and started, now and at every logon.'
+        Start-Sleep -Seconds 10
+        if (-not (Get-OwnProcess 'vector.exe' $Conf)) {
+            Get-Content -LiteralPath $Log -Tail 15 -ErrorAction SilentlyContinue
+            throw 'Vector did not stay running (its last lines are above).'
+        }
+        Write-Host 'Vector is running, now and at every logon.'
     }
     'vector-uninstall' {
         Assert-Admin
@@ -185,6 +201,8 @@ switch ($Command) {
         Write-Host "Vector uninstalled. $Data (buffer and read positions) is kept."
     }
     'vector-status' {
+        if (Get-OwnProcess 'vector.exe' $Conf) { Write-Host 'Vector is RUNNING' }
+        else { Write-Host 'Vector is STOPPED: run vector-install again' }
         Get-ScheduledTask -TaskName $Task | Format-List TaskName, State
         Get-ScheduledTaskInfo -TaskName $Task | Format-List LastRunTime, LastTaskResult
         Get-Content -LiteralPath $Log -Tail 15 -ErrorAction SilentlyContinue

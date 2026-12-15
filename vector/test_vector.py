@@ -78,6 +78,9 @@ try:
         time.sleep(4)
     with open(os.path.join(LOGS, "eden_log.txt"), "w", encoding="utf-8") as f:
         f.write("[ 0.1] Common <Info> a\n\n[ 0.2] HID <Error> b\n[ 0.3] HID <Warning> c\n[ 0.3] HID <Warning> c\n")
+    for name in ("Ryujinx_1.log", "Ryujinx_2.log"):   # same first line
+        with open(os.path.join(LOGS, name), "w", encoding="utf-8") as f:
+            f.write(f"00:00:00.001 |N| Ryujinx\n00:00:00.002 |E| {name}\n")
     time.sleep(4)
 finally:
     vector.terminate()
@@ -93,9 +96,11 @@ assert collections.Counter(e["kind"] for e in launcher)["event"] == 6
 assert any("ZeroDivisionError" in e["message"] and "\n" in e["message"] for e in launcher)
 utc = time.strftime("%Y-%m-%dT%H", time.gmtime())
 assert launcher[-1]["timestamp"].startswith(utc) or time.gmtime().tm_min == 0, "time zone"
-emulator = [e for e in got if e["origin"] == "emulator"]
+emulator = [e for e in got if e["origin"] == "emulator" and e["emulator"] == "eden"]
+ryujinx = sorted(e["message"][-13:] for e in got if e["emulator"] == "ryujinx" and e["level"] == "error")
+assert ryujinx == ["Ryujinx_1.log", "Ryujinx_2.log"], ryujinx
 assert [e["level"] for e in emulator] == ["info", "error", "warn", "warn"], emulator
-assert {(e["emulator"], e["job"]) for e in got} == {("eden", "retro-launcher")} and all(e["host"] for e in got)
+assert {(e["emulator"], e["job"]) for e in got} == {("eden", "retro-launcher"), ("ryujinx", "retro-launcher")} and all(e["host"] for e in got)
 assert auth == {"Basic " + base64.b64encode(b"me:pw").decode()}
 assert paths == {"/insert/jsonline?_stream_fields=job,host,kind,emulator&_msg_field=message&_time_field=timestamp"}
 print("ok", len(got), "lines")
