@@ -95,5 +95,7 @@ dist/
 # IDEs
 .vscode/
 .idea/
+# Vector settings of this PC (server, folders, encrypted password)
+vector/.env
 # Local machine config (user emulator paths)
 *Path.config

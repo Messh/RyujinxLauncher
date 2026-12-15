@@ -256,10 +256,9 @@ Controls, kill combo, hot-plug and profile selection behave exactly as above.
 
 | Mode | Path |
 | :--- | :--- |
-| Portable (Windows) | `<eden.exe dir>\user\config\qt-config.ini` |
+| Windows | `<eden.exe dir>\user\config\qt-config.ini` (always portable: `user\` is created when missing) |
 | Portable (macOS) | `<folder holding eden.app>/user/config/qt-config.ini` |
 | Portable (Linux) | `<working dir>/user/config/qt-config.ini` |
-| Windows | `%APPDATA%\eden\config\qt-config.ini` |
 | Linux / macOS | `$XDG_CONFIG_HOME/eden/qt-config.ini` (default `~/.config/eden/`) |
 
 **Profiles** are Eden's own input profiles (`input/*.ini` next to
@@ -581,6 +580,8 @@ This launcher is designed to replace the default executable in Playnite.
 -r "{EmulatorDir}\portable" --fullscreen "{ImagePath}"
 ```
 
+Without `-r`, the Windows launcher uses `<Ryujinx folder>\portable\` and creates it when missing. It never uses `%APPDATA%`.
+
 When `-r` / `--root-data-dir` is present, the launcher writes the controller mapping to the `Config.json` inside that folder and reads controller profiles from its `profiles\controller\` subfolder, the same files Ryujinx will use.
 
 **Multi-platform emulators (mGBA, Mesen, ...):** when Playnite has several
@@ -603,6 +604,15 @@ Perfect for streaming to TV or mobile devices.
 5. **Working Directory**: The folder containing the launcher.
     * *Example:* `"D:\emulators\Ryujinx\"`
 6. Now, when you launch via Moonlight, you can use the controller to set up inputs before the game loads.
+
+---
+
+## 📜 Central Logs: Vector + VictoriaLogs (Optional, Windows)
+
+Vector can send the logs of every launcher, and of the emulators that log next to
+them, to a VictoriaLogs server you already run. Settings go in `vector/.env` and
+everything is done with `vector\vector.ps1`. Setup, fields and example queries:
+[docs/logs.md](docs/logs.md).
 
 ---
 

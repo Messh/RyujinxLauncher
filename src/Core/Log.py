@@ -22,21 +22,29 @@ Output format:
 
 One log file per launcher, overwritten at every start:
     <Emulator.log_dir()>/<Name>Launcher.log
+<Name>Launcher.jsonl, next to it, holds the same lines as JSON (kind=raw) plus
+the event() calls (kind=event), all with the run_id of this start. Vector sends
+that one to VictoriaLogs, see docs/logs.md.
 Timestamped files left by older versions (<Name>Launcher_<version>_<datetime>.log)
 are deleted.
 """
 
 import glob
+import json
 import os
 import sys
 import traceback
-from datetime import datetime
+from datetime import datetime, timedelta
 from tkinter import messagebox
 
 # ============================================================================
 # MODULE STATE
 # ============================================================================
 _log_file  = None   # Open file handle
+_json_file = None   # Same, for Vector
+_common    = {}     # Fields of every JSON line: job, emulator, run_id
+_last_time = None
+_LEVELS    = {"WARNING": "warn", "ERROR": "error", "EXCEPTION": "error"}
 _has_console = sys.stdout is not None and hasattr(sys.stdout, 'write')
 
 # ============================================================================
@@ -53,7 +61,7 @@ def init_log(log_dir, launcher_version, name="RyujinxLauncher"):
                                 Logged by the caller, not part of the filename.
         name (str):             Log file name without extension (e.g. "RyujinxLauncher").
     """
-    global _log_file
+    global _log_file, _json_file, _common
 
     try:
         os.makedirs(log_dir, exist_ok=True)
@@ -72,6 +80,15 @@ def init_log(log_dir, launcher_version, name="RyujinxLauncher"):
         # Logger must never crash the launcher - silently fall back to console only
         _log_file = None
         _print_console(f"[WARNING] Could not create log file: {e}")
+        return
+
+    _common = {"job": "retro-launcher", "emulator": name.removesuffix("Launcher").lower(),
+               "run_id": datetime.now().strftime("%Y%m%d-%H%M%S")}
+    try:
+        _json_file = open(os.path.join(log_dir, f"{name}.jsonl"), 'w', encoding='utf-8', buffering=1)
+    except OSError as e:
+        _json_file = None
+        log("WARNING", "Could not create the JSON log", e)
 
 # ============================================================================
 # PUBLIC API
@@ -110,6 +127,16 @@ def log(level, message, *values):
             line = f"{line}\n{tb.rstrip()}"
 
     _write(line)
+    _write_json("raw", _LEVELS.get(level, "info"), line)
+
+
+def event(name, message, level="info", **fields):
+    """
+    Write a structured event, only to the JSON log. Names and values in English.
+
+        event("player", "Player 1: RL Default", player=1, profile="RL Default")
+    """
+    _write_json("event", level, message, event=name, **fields)
 
 
 def fatal(title, message, log_message=None, *values):
@@ -143,6 +170,23 @@ def _write(line):
 
     if _has_console:
         _print_console(line)
+
+def _write_json(kind, level, message, **fields):
+    """One JSON line. Its time always grows, so lines keep their order once sent."""
+    global _last_time
+    if not _json_file:
+        return
+    try:
+        now = datetime.now().astimezone()
+        if _last_time and now <= _last_time:
+            now = _last_time + timedelta(microseconds=1)
+        _last_time = now
+        _json_file.write(json.dumps(
+            {"ts": now.isoformat(timespec="microseconds"), **_common, "kind": kind,
+             "level": level, "msg": message, **fields}, ensure_ascii=True, default=str) + "\n")
+    except Exception:
+        pass  # Never crash the launcher due to logging
+
 
 def _print_console(line):
     """Print to console, suppressing errors if console is unavailable."""

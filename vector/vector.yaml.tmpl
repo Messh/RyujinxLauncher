@@ -1,0 +1,92 @@
+# Vector: ships the launcher and emulator logs of this PC to VictoriaLogs.
+# TEMPLATE: vector.ps1 fills in the @MARKERS@ from .env and writes the real vector.yaml.
+# The password is never in that file: Vector asks vector.ps1 for it at startup.
+
+data_dir: '@DATA_DIR@'
+
+secret:
+  local:
+    type: exec
+    command: [@SECRET_COMMAND@]
+    timeout: 30
+
+sources:
+  # <Name>Launcher.jsonl (src/Core/Log.py): one JSON per line, overwritten at every start
+  launcher:
+    type: file
+    include: [@LAUNCHER_LOGS@]
+    ignore_older_secs: 604800 # what is older than 7 days is not sent when installing
+  # The emulator's own log, when it sits in the same folder (yuzu family, Azahar, Ryujinx)
+  emulator:
+    type: file
+    include: [@EMULATOR_LOGS@]
+    ignore_older_secs: 604800
+
+transforms:
+  # Overwriting a file makes Vector read part of the new one twice. Every line has its own time
+  launcher_once:
+    type: dedupe
+    inputs: [launcher]
+    fields:
+      match: [file, message]
+
+  launcher_json:
+    type: remap
+    inputs: [launcher_once]
+    drop_on_abort: true
+    source: |
+      e, err = parse_json(.message)
+      # Half a line, also from the overwriting: the whole one is sent as well
+      if err != null || !is_object(e) { abort }
+      . = merge(., object!(e))
+      .message = del(.msg)
+      t, err = parse_timestamp(.ts, format: "%+")
+      if err == null { .timestamp = t }
+      del(.ts)
+      .origin = "launcher"
+      del(.source_type)
+
+  emulator_fields:
+    type: remap
+    inputs: [emulator]
+    drop_on_abort: true
+    source: |
+      msg = string(.message) ?? ""
+      if strip_whitespace(msg) == "" { abort }
+      .job = "retro-launcher"
+      .kind = "raw"
+      .origin = "emulator"
+      .level = if match(msg, r'<(Error|Critical)>|\|E\|') {
+        "error"
+      } else if match(msg, r'<Warning>|\|W\|') {
+        "warn"
+      } else {
+        "info"
+      }
+      n, err = parse_regex(string(.file) ?? "", r'(?P<name>[A-Za-z0-9]+)_[^/\\]*$')
+      .emulator = if err == null { downcase!(n.name) } else { "unknown" }
+      del(.source_type)
+
+sinks:
+  victorialogs:
+    type: http
+    inputs: [launcher_json, emulator_fields]
+    uri: '@VL_URL@/insert/jsonline?_stream_fields=job,host,kind,emulator&_msg_field=message&_time_field=timestamp'
+    method: post
+    compression: gzip
+    encoding:
+      codec: json
+    framing:
+      method: newline_delimited
+    # vmauth only lets this user /insert/.*: the startup check would fail
+    healthcheck:
+      enabled: false
+    auth:
+      strategy: basic
+      user: '@VL_USER@'
+      password: "SECRET[local.VL_PASSWORD]"
+    # Server down: keep the logs on disk and retry, also after a reboot
+    buffer:
+      type: disk
+      max_size: 268435488
+      when_full: block

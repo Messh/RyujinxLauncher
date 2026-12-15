@@ -14,7 +14,7 @@ The order below is not cosmetic - each step depends on the previous one:
 
 import customtkinter as ctk
 
-from .Log import init_log, log
+from .Log import event, init_log, log
 from .Paths import base_dir
 from .Sdl import load_sdl
 
@@ -45,6 +45,7 @@ def run(emulator):
     # 2. Logging (path-dependent, so it cannot start any earlier)
     init_log(emulator.log_dir(), LAUNCHER_VERSION, f"{emulator.name}Launcher")
     log("INFO", f"=== {emulator.name}Launcher", LAUNCHER_VERSION + " ===")
+    event("start", f"{emulator.name}Launcher {LAUNCHER_VERSION}", version=LAUNCHER_VERSION, os=sys.platform)
     log("INFO", "OS", sys.platform + (" (AppImage)" if emulator.is_appimage else ""))
     log("INFO", f"{emulator.name} dir", emulator.dir)
     log("INFO", "Config", emulator.config_path)

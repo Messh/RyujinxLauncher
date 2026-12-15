@@ -43,7 +43,8 @@ class Ryujinx(Emulator):
         Resolve the Ryujinx directory, binary and Config.json.
 
         Directory priority : RyujinxPath.config override > launcher directory.
-        Data priority      : -r <dir> > <exe dir>/portable > per-user default.
+        Data priority      : -r <dir> > <exe dir>/portable. On Windows portable/
+                             is created if missing: never %APPDATA%.
         On Linux an AppImage is mounted and self.dir becomes <mount>/usr/bin,
         so version detection, the SDL search path and the binary path all keep
         working unchanged from the mount point. The mount stays alive for the
@@ -53,11 +54,6 @@ class Ryujinx(Emulator):
 
         if sys.platform == "win32":
             self.exe = os.path.join(self.dir, "Ryujinx.exe")
-
-            # Without a data root (below): local > AppData
-            local_config = os.path.join(self.dir, "Config.json")
-            appdata_config = os.path.join(os.getenv('APPDATA'), "Ryujinx", "Config.json")
-            self.config_path = local_config if os.path.exists(local_config) else appdata_config
 
         elif sys.platform == "darwin":
             self.exe = os.path.join(self.dir, "Ryujinx")
@@ -81,6 +77,15 @@ class Ryujinx(Emulator):
         self.data_root = _root_data_dir(sys.argv[1:])
         if not self.data_root:
             portable = os.path.join(self.dir, "portable")
+            if sys.platform == "win32" and os.path.exists(self.exe):
+                try:
+                    os.makedirs(portable, exist_ok=True)
+                except OSError as e:
+                    fatal(
+                        "Ryujinx Data Folder",
+                        f"Could not create the portable folder:\n{portable}\n\n{e}",
+                        "Portable folder creation failed", portable
+                    )
             if os.path.isdir(portable):
                 self.data_root = portable
         if self.data_root:
@@ -96,8 +101,6 @@ class Ryujinx(Emulator):
     def log_dir(self):
         if self.data_root:
             return os.path.join(self.data_root, "Logs")
-        if sys.platform == "win32":
-            return os.path.join(self.dir, "Logs")
         return os.path.expanduser("~/.config/Ryujinx/Logs")
 
     # ------------------------------------------------------------------

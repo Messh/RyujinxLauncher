@@ -9,7 +9,9 @@ only used if an older build ships an SDL2 library instead.
 Data directory layout (src/common/fs/path_util.cpp, Eden master):
 
     Windows        portable  <exe dir>/user/          config/qt-config.ini, log/
-                   default   %APPDATA%/eden/          config/qt-config.ini, log/
+                   default   %APPDATA%/eden/          never used: the launcher
+                             creates user/ when missing, so Eden starts in
+                             portable mode too, even without the launcher
     Linux / macOS  portable  <current dir>/user/      config/qt-config.ini, log/
                    default   $XDG_CONFIG_HOME/eden/   qt-config.ini
                              $XDG_DATA_HOME/eden/     log/
@@ -66,8 +68,8 @@ class Eden(Emulator):
         Resolve the Eden directory, binary and qt-config.ini.
 
         Directory priority: EdenPath.config override > launcher directory.
-        A "user" folder means portable mode, which wins over the per-user
-        directories - same rule Eden itself applies.
+        Data: <exe dir>/user on Windows, created if missing, never %APPDATA%.
+        Elsewhere a "user" folder wins over the XDG directories, as in Eden.
         """
         self.dir = read_path_override(base, self.name) or base
         install_dir = self.dir
@@ -109,14 +111,18 @@ class Eden(Emulator):
         # Linux: Eden checks its working directory, which it inherits from us.
         portable_root = os.getcwd() if sys.platform.startswith("linux") else install_dir
         portable = os.path.join(portable_root, "user")
+        if sys.platform == "win32":
+            try:
+                os.makedirs(portable, exist_ok=True)
+            except OSError as e:
+                fatal(
+                    f"{self.name} Data Folder",
+                    f"Could not create the portable folder:\n{portable}\n\n{e}",
+                    "Portable folder creation failed", portable
+                )
         if os.path.isdir(portable):
             self.user_dir = portable
             self.config_path = os.path.join(portable, "config", "qt-config.ini")
-            return
-
-        if sys.platform == "win32":
-            self.user_dir = os.path.join(os.getenv("APPDATA", ""), "eden")
-            self.config_path = os.path.join(self.user_dir, "config", "qt-config.ini")
             return
 
         self.config_path = os.path.join(_xdg("XDG_CONFIG_HOME", "~/.config"), "eden", "qt-config.ini")

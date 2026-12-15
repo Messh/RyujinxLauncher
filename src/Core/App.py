@@ -15,7 +15,7 @@ import sys
 import time
 from tkinter import messagebox
 
-from .Log import log
+from .Log import event, log
 from .Process import launch
 from .Ui import COLOR, COLOR_POOL, LauncherUi
 
@@ -97,11 +97,17 @@ class LauncherApp:
     # ========================================================================
     # PROCESS MANAGEMENT
     # ========================================================================
+    def log_end(self, result, **fields):
+        """The "end" event: how the emulator finished (ok, failed, killed)."""
+        event("end", f"{self.emu.name} {result}", "error" if result == "failed" else "info",
+              result=result, duration_s=round(time.time() - self.launched_at), **fields)
+
     def kill_and_quit(self):
         """Kill the emulator and exit the launcher (kill menu -> Desktop)."""
         if self.process:
             self.process.kill()
             log("INFO", f"{self.emu.name} killed - exiting to desktop")
+            self.log_end("killed")
         self.emu.cleanup()
         self.root.quit()
         sys.exit()
@@ -118,6 +124,7 @@ class LauncherApp:
         if self.process:
             self.process.kill()
             log("INFO", f"{self.emu.name} killed - returning to launcher")
+            self.log_end("killed")
         self.process = None
 
         # Reset launcher state for fresh assignment
@@ -160,6 +167,8 @@ class LauncherApp:
                 else:
                     # Emulator closed normally or crashed - exit launcher
                     log("INFO", f"{self.emu.name} exited - closing launcher")
+                    code = self.process.returncode
+                    self.log_end("failed" if code else "ok", exit_code=code)
                     self.root.quit()
                     sys.exit()
 
@@ -597,6 +606,11 @@ class LauncherApp:
 
         cmd_args = self.emu.command(sys.argv)
         log("INFO", "Launching", str(cmd_args))
+        for i, a in enumerate(self.assignments, start=1):
+            event("player", f"Player {i}: {a['profile_key']}", player=i,
+                  controller=a["name"], profile=a["profile_key"])
+        event("launch", f"Launching {self.emu.name}", players=len(self.assignments))
+        self.launched_at = time.time()
         self.root.withdraw()  # Hide launcher window
         self.returning_to_launcher = False  # Clear restart flag
 
@@ -605,6 +619,7 @@ class LauncherApp:
                 self.process = launch(cmd_args, self.emu.env, self.emu.cwd)
             except Exception as e:
                 log("EXCEPTION", "Launch failed", e)
+                self.log_end("failed", error=e)
                 messagebox.showerror(
                     "Launch Error",
                     f"Failed to start {self.emu.name}.\n{e}"
@@ -612,6 +627,7 @@ class LauncherApp:
                 sys.exit()
         else:
             log("ERROR", "Executable not found", self.emu.exe)
+            self.log_end("failed", error="Executable not found")
             messagebox.showerror(
                 "Missing File",
                 f"Could not find {self.emu.exe}"
