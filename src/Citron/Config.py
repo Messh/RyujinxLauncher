@@ -58,7 +58,7 @@ INJECTED_SUFFIXES = ("connected", "type", "profile_name")
 # Each entry is {Joy-Con key: template key whose binding it takes}. The pad's
 # left stick drives the Joy-Con's only stick, rotated a quarter turn.
 # ----------------------------------------------------------------------------
-TYPE_KEY = "type"                # carried only by the built-in Joy-Con profiles
+TYPE_KEY = "type"                # carried only by single Joy-Con profiles
 # Last "RL Default" taken from a Pro Controller player, for launches after
 # which every player was a Joy-Con
 TEMPLATE_CACHE_FILE = "CitronLauncher-template.json"
@@ -96,11 +96,13 @@ JOYCON_PROFILES = {
         },
     },
 }
+JOYCON_TYPES = tuple(spec["type"] for spec in JOYCON_PROFILES.values())
 
 # Vibration: global switch plus per-player switch and strength (percent)
 VIBRATION_KEY = "vibration_enabled"
 VIBRATION_STRENGTH = "vibration_strength"
 FULL_STRENGTH = "100"
+MOTION_KEY = "motion_enabled"    # global switch, off = no motion for any player
 
 _GUID_RE = re.compile(r"(?<![A-Za-z0-9_])guid:[0-9A-Fa-f]+")
 _PORT_RE = re.compile(r"(?<![A-Za-z0-9_])port:\d+")
@@ -238,7 +240,7 @@ def load_profiles(config_file, template):
     """
     {"display name": {suffix: raw value}}, insertion-ordered.
 
-    "RL Default" (the template) comes first when available, then every
+    "RL Default" (the template) comes first, then the Joy-Con profiles, then every
     <config dir>/input/*.ini. A profile literally named "RL Default" replaces
     the built-in one. Keyboard-only profiles are skipped: the launcher assigns
     gamepads, and rebinding a keyboard profile to a pad would do nothing.
@@ -251,7 +253,8 @@ def load_profiles(config_file, template):
     for filepath in sorted(glob.glob(os.path.join(profiles_dir, "*.ini"))):
         name = os.path.splitext(os.path.basename(filepath))[0]
         try:
-            profile = _profile_from_items(_section_items(_read_lines(filepath), SECTION))
+            items = _section_items(_read_lines(filepath), SECTION)
+            profile = _profile_from_items(items)
         except Exception as e:
             log("WARNING", "Skipping unreadable profile", filepath)
             log("EXCEPTION", "Profile load exception", e)
@@ -259,28 +262,112 @@ def load_profiles(config_file, template):
         if not _is_sdl_profile(profile):
             log("INFO", "Skipping non-gamepad profile", name)
             continue
+        controller_type = items.get(TYPE_KEY, "").strip().strip('"')
+        if controller_type in JOYCON_TYPES:
+            profile[TYPE_KEY] = controller_type
         profiles[name] = profile
 
-    if DEFAULT_PROFILE in profiles:
-        # "RL Default" (even an on-disk one) first, then the Joy-Con profiles
-        # built from it, unless a profile on disk already uses that name
-        default = profiles.pop(DEFAULT_PROFILE)
-        joycons = {name: _joycon_profile(default, spec)
-                   for name, spec in JOYCON_PROFILES.items() if name not in profiles}
-        profiles = {DEFAULT_PROFILE: default, **joycons, **profiles}
+    # "RL Default" (even an on-disk one) first, then the Joy-Con profiles, unless
+    # one on disk already uses that name. Empty = built at launch by _resolve(),
+    # once the pad it is for is known
+    default = profiles.pop(DEFAULT_PROFILE, {})
+    joycons = {name: {} for name in JOYCON_PROFILES if name not in profiles}
+    profiles = {DEFAULT_PROFILE: default, **joycons, **profiles}
 
-    if not profiles:
+    if not os.path.exists(config_file):
         fatal(
-            "Controller Setup Required",
-            "No gamepad mapping was found in Citron.\n\n"
-            "Open Citron once, go to Emulation > Configure > Controls, map any "
-            "controller to Player 1 and press OK.\n"
-            "The launcher reuses that mapping for every controller.",
-            "No SDL mapping found", config_file
+            "First Run Required",
+            "No Citron configuration was found.\n\n"
+            "Open Citron once, close it, and try launching this tool again.",
+            "Config not found", config_file
         )
 
     log("INFO", "Profiles loaded", str(len(profiles)))
     return profiles
+
+
+# ----------------------------------------------------------------------------
+# Built-in "RL Default" per SDL driver, used when the user's own mapping was
+# made on the other kind of pad (or there is none): the same button has another
+# number on each. GUID byte 14 names the driver: 'h' HIDAPI (Switch Pro and
+# clones in Switch mode, PlayStation), 'x' XInput (Xbox). Numbers come from
+# SDL's src/joystick/hidapi/ and windows/SDL_xinputjoystick.c. guid and port
+# are placeholders, see _retarget().
+# ----------------------------------------------------------------------------
+HIDAPI, XINPUT = "68", "78"
+
+
+def _layout(driver, sdl3):
+    """{suffix: raw value} of a Pro Controller on a pad using this SDL driver."""
+    def bind(params):
+        return f'"engine:sdl,port:0,guid:0,{params}"'
+
+    hidapi = driver == HIDAPI
+    minus, home, plus, lclick, rclick, l, r = (
+        (4, 5, 6, 7, 8, 9, 10) if hidapi else (6, 10, 7, 8, 9, 4, 5))
+    zl, zr, right_x, right_y = (4, 5, 2, 3) if hidapi else (2, 5, 3, 4)
+
+    layout = {f"button_{name}": bind(f"button:{n}") for name, n in {
+        "a": 1, "b": 0, "x": 3, "y": 2, "minus": minus, "plus": plus, "home": home,
+        "lstick": lclick, "rstick": rclick, "l": l, "r": r,
+        "slleft": l, "srleft": r, "slright": l, "srright": r}.items()}
+    for name, axis in (("zl", zl), ("zr", zr)):
+        layout[f"button_{name}"] = bind(f"axis:{axis},threshold:0.500000,invert:+")
+    for n, way in enumerate(("up", "down", "left", "right"), start=11):
+        # Only SDL2's HIDAPI drivers report the D-pad as buttons
+        layout[f"button_d{way}"] = bind(
+            f"button:{n}" if hidapi and not sdl3 else f"hat:0,direction:{way}")
+    for name, x, y in (("lstick", 0, 1), ("rstick", right_x, right_y)):
+        layout[name] = bind(f"axis_x:{x},axis_y:{y},invert_x:+,invert_y:+,deadzone:0.150000")
+    if hidapi:
+        layout["button_screenshot"] = bind(f"button:{11 if sdl3 else 15}")
+        layout["motionleft"] = layout["motionright"] = bind("motion:0")
+    return layout
+
+
+def _default_for(template, guid, sdl3):
+    """The user's mapping if it fits this pad's driver, else the built-in one."""
+    driver = guid[28:30]
+    mapped = {g[28:30] for v in template.values() for g in _GUID_VALUE_RE.findall(v)}
+    if template and (driver not in (HIDAPI, XINPUT) or driver in mapped):
+        return template
+    log("INFO", "Using the built-in mapping for driver", driver)
+    return _layout(driver, sdl3)
+
+
+def _is_switch_pro(guid):
+    """Nintendo 057e:2009, also what third-party pads in Switch mode report."""
+    return guid[8:12] == "7e05" and guid[16:20] == "0920"
+
+
+def _with_face(profile, swapped):
+    """
+    `profile` with the stock A/B/X/Y layout set to straight or swapped (A<->B,
+    X<->Y). It sets rather than toggles, because the next launch reads back what
+    this one wrote. A custom layout is kept.
+    """
+    straight, crossed = ["1", "0", "3", "2"], ["0", "1", "2", "3"]
+    keys = ("button_a", "button_b", "button_x", "button_y")
+    found = [re.search(r"(?<![a-z_])button:(\d+)", profile.get(k, "")) for k in keys]
+    if [m and m.group(1) for m in found] != (straight if swapped else crossed):
+        return profile
+    a, b, x, y = (profile[k] for k in keys)
+    return {**profile, "button_a": b, "button_b": a, "button_x": y, "button_y": x}
+
+
+def _resolve(name, profiles, guid, sdl3):
+    """The bindings of a selected profile for the pad with this GUID."""
+    if profiles[name] and name != DEFAULT_PROFILE:
+        return profiles[name]            # saved by the user in the emulator
+    default = _default_for(profiles[DEFAULT_PROFILE], guid, sdl3)
+    # Switch Pro pads play with A/B and X/Y swapped; any other pad must not
+    # inherit that from a mapping made on one
+    pro = _is_switch_pro(guid)
+    if pro or any(_is_switch_pro(g.lower()) for v in default.values() for g in _GUID_VALUE_RE.findall(v)):
+        default = _with_face(default, swapped=pro)
+    if name == DEFAULT_PROFILE:
+        return default
+    return _joycon_profile(default, JOYCON_PROFILES[name])
 
 
 def _joycon_profile(template, spec):
@@ -442,7 +529,7 @@ def _retarget(value, guid, port):
 # ============================================================================
 # WRITING THE LAUNCH CONFIG
 # ============================================================================
-def write_input(config_file, assignments, hardware, profiles):
+def write_input(config_file, assignments, hardware, profiles, sdl3):
     """
     Rewrite players 0-7 in [Controls] for this launch. Every other line of
     qt-config.ini is left exactly as it was.
@@ -477,7 +564,7 @@ def write_input(config_file, assignments, hardware, profiles):
             continue
         guid, port, name = matched
         prefix = f"player_{player}_"
-        profile = profiles[assignment["profile_key"]]
+        profile = _resolve(assignment["profile_key"], profiles, guid, sdl3)
         controller_type = profile.get(TYPE_KEY, PRO_CONTROLLER)
         log("INFO", f"Saving -> Player {player+1} | {name} | Profile: {assignment['profile_key']} | type {controller_type} | port {port} | guid {guid}")
 
@@ -491,6 +578,12 @@ def write_input(config_file, assignments, hardware, profiles):
         for suffix, value in profile.items():
             if suffix != TYPE_KEY:
                 updates[prefix + suffix] = _retarget(value, guid, port)
+        # Motion too: pads on SDL's HIDAPI driver have the gyroscope, so a profile
+        # without a motion source gets the pad's own (a DSU source is kept)
+        if guid[28:30] == HIDAPI:
+            for suffix in ("motionleft", "motionright"):
+                if "motion:" not in profile.get(suffix, ""):
+                    updates[prefix + suffix] = f'"engine:sdl,motion:0,port:{port},guid:{guid}"'
         # Vibration on for every assigned pad (a strength of 0 is no vibration)
         updates[prefix + VIBRATION_KEY] = "true"
         strength = updates.get(prefix + VIBRATION_STRENGTH,
@@ -501,6 +594,7 @@ def write_input(config_file, assignments, hardware, profiles):
 
     if player:
         updates[VIBRATION_KEY] = "true"
+        updates[MOTION_KEY] = "true"
 
     for i in range(player, MAX_PLAYERS):
         updates[f"player_{i}_connected"] = "false"

@@ -103,22 +103,105 @@ Profile choices are remembered per controller (by HID path), so reconnecting the
 
 ### Joy-Con Profiles
 
-The **RL Joy-Con (L)** and **RL Joy-Con (R)** profiles are available in every
-Switch launcher (Ryujinx, Nextendo, Citron, Citron-Nextendo, Eden, yuzu) and turn
-the pad into one Joy-Con held sideways. They are built from RL Default, so
-your own layout, deadzones and motion settings carry over:
+**RL Joy-Con (L)** and **RL Joy-Con (R)** are available in every Switch launcher
+(Ryujinx, Citron, Eden, yuzu) and turn the pad into one Joy-Con held
+**sideways**. To use one: assign the pad with `Ⓐ`, press `Ⓧ`, choose the profile
+with `D-pad ◄ ►` and confirm with `Ⓐ`.
 
-| Your pad | Joy-Con (L) | Joy-Con (R) |
+The tables show which button to press on your pad for each Joy-Con button.
+
+**RL Joy-Con (L)**
+
+| Joy-Con (L) button | Switch Pro Controller | Xbox controller |
 | :--- | :--- | :--- |
-| `A` / `B` / `X` / `Y` (Switch positions) | `▼` / `◄` / `►` / `▲` | `X` / `A` / `Y` / `B` |
-| Left stick (+ click) | Stick, rotated a quarter turn | Stick, rotated a quarter turn |
-| `L` / `R` | `SL` / `SR` | `SL` / `SR` |
-| `ZL` / `ZR` | `L` / `ZL` | `R` / `ZR` |
-| `+` | `−` | `+` |
+| **L** | `ZL` | `LT` |
+| **ZL** | `ZR` | `RT` |
+| **SL** | `L` | `LB` |
+| **SR** | `R` | `RB` |
+| `▼` (right button when sideways) | `B` | `B` |
+| `◄` (bottom button when sideways) | `A` | `A` |
+| `►` (top button when sideways) | `Y` | `Y` |
+| `▲` (left button when sideways) | `X` | `X` |
+| `−` | `+` | `☰` Menu |
+| Stick | Left stick | Left stick |
+| Stick click | Left stick click | Left stick click |
+| Capture (not in Ryujinx) | Capture | Not assigned |
+| Motion | Pad's gyroscope | Not available |
 
-The game sees a real sideways Joy-Con, so it shows the same buttons it asks
-you to press. A profile saved in the emulator with one of these names replaces
-the built-in one.
+**RL Joy-Con (R)**
+
+| Joy-Con (R) button | Switch Pro Controller | Xbox controller |
+| :--- | :--- | :--- |
+| **R** | `ZL` | `LT` |
+| **ZR** | `ZR` | `RT` |
+| **SL** | `L` | `LB` |
+| **SR** | `R` | `RB` |
+| `X` (right button when sideways) | `B` | `B` |
+| `A` (bottom button when sideways) | `A` | `A` |
+| `Y` (top button when sideways) | `Y` | `Y` |
+| `B` (left button when sideways) | `X` | `X` |
+| `+` | `+` | `☰` Menu |
+| `HOME` (not in Ryujinx) | `HOME` | Guide (Xbox button) |
+| Stick | Left stick | Left stick |
+| Stick click | Left stick click | Left stick click |
+| Motion | Pad's gyroscope | Not available |
+
+`SL`/`SR` get the pad's `L`/`R` because they are the shoulder buttons of a
+sideways Joy-Con. No pad button does two things at once.
+
+**`A`/`B` and `X`/`Y` are swapped on Switch Pro pads**, in RL Default and in both
+Joy-Con profiles, so a third-party pad in Switch mode with Xbox-style lettering
+(e.g. GameSir Cyclone 2) plays by position. Any pad that reports itself as a
+Switch Pro Controller (`057e:2009`) is affected, Nintendo's own included: there,
+the launcher cannot tell them apart, and the letters in the tables end up in the
+mirrored position. Every other pad keeps its normal layout, and so do the
+profiles you saved in the emulator.
+
+These tables describe the launcher's built-in mapping. If you changed the
+buttons in the emulator, the profiles follow your RL Default instead.
+
+**yuzu, Eden and Citron**
+
+* The mapping depends on the pad assigned to each player, so Switch Pro and Xbox
+  pads can be mixed. Your own RL Default is used on pads of the kind it was made
+  with; the other kind gets the built-in mapping. To keep a custom layout for
+  good, save it as a profile in the emulator.
+* A pad in Switch mode (e.g. GameSir Cyclone 2) counts as a Switch Pro
+  Controller. Two identical ones are told apart by connection order.
+* Keep **Enable raw input** off and the emulator's own **Pro Controller driver**
+  (`enable_procon_driver`) off: the built-in mappings are for SDL's drivers.
+
+**Ryujinx**
+
+* Ryujinx names `A`/`B`/`X`/`Y` by the label the pad reports. The launcher picks
+  the right ones for the pad assigned to each player.
+* A custom `A`/`B`/`X`/`Y` layout in RL Default is kept as it is.
+* Keep Ryujinx's **dynamic gamepad swap** off (recent builds): with it on, Ryujinx
+  uses its own device list and ignores the launcher's assignment.
+
+**Your own Joy-Con profiles**
+
+A profile you saved in the emulator as a **left** or **right Joy-Con** keeps that
+type and its own buttons, without any rotation. Use one for games played with the
+Joy-Con **upright**. Check that `SL`/`SR` do not share a button with `L`/`R`: the
+emulators' own defaults do that. A profile saved with one of the built-in names
+replaces it.
+
+### Vibration and Motion
+
+Ryujinx, Citron, Eden and yuzu launch with **both on** for every assigned pad,
+whatever the profile says:
+
+| | Ryujinx | yuzu, Eden, Citron |
+| :--- | :--- | :--- |
+| Vibration | `enable_rumble`; a strength of 0 becomes 1 | `vibration_enabled`, global and per player; a strength of 0 becomes 100 |
+| Motion | `enable_motion`; a sensitivity of 0 becomes 100 | global `motion_enabled`; a profile with no motion source gets the pad's gyroscope |
+
+* Other strengths, and a DSU/CemuHook motion source, are kept as you set them.
+* The pad needs the hardware: Xbox (XInput) pads vibrate but have no gyroscope.
+* Motion is passed on as the pad reports it. It matches a Joy-Con pointed at
+  the screen; in games that tilt a *sideways* Joy-Con the axes may be off by a
+  quarter turn.
 
 ---
 
@@ -160,9 +243,10 @@ Controls, kill combo, hot-plug and profile selection behave exactly as above.
 
 * Place `EdenLauncher.exe` next to `eden.exe` (Linux: next to `Eden*.AppImage`;
   macOS: next to `eden.app`), or point to it with an `EdenPath.config` file.
-* Open Eden once, go to **Emulation → Configure → Controls**, map **any
-  gamepad** to Player 1 and press **OK**. That mapping becomes the
-  **RL Default** profile and is re-targeted to every pad you assign.
+* Open Eden once, go to **Emulation → Configure → Controls**, map your
+  gamepad to Player 1 and press **OK**. That mapping becomes the
+  **RL Default** profile. This is optional for Switch Pro and Xbox pads: the
+  launcher has a built-in mapping for them.
 
 **Where the launcher looks for `qt-config.ini`**
 
@@ -194,9 +278,10 @@ emulator-agnostic `Core/` with the other launchers.
 
 * Place `YuzuLauncher.exe` next to `yuzu.exe` (Linux: next to `yuzu*.AppImage`;
   macOS: next to `yuzu.app`), or point to it with a `YuzuPath.config` file.
-* Open yuzu once, go to **Emulation → Configure → Controls**, map **any
-  gamepad** to Player 1 and press **OK**. That mapping becomes the
-  **RL Default** profile and is re-targeted to every pad you assign.
+* Open yuzu once, go to **Emulation → Configure → Controls**, map your
+  gamepad to Player 1 and press **OK**. That mapping becomes the
+  **RL Default** profile. This is optional for Switch Pro and Xbox pads: the
+  launcher has a built-in mapping for them.
 
 **Portable only.** The launcher always uses `<yuzu folder>\user\` and creates
 it when missing, so yuzu runs in portable mode too, even when opened without
@@ -220,35 +305,7 @@ every other setting is preserved.
 
 ---
 
-## 🌐 Ryujinx-Nextendo Support
-
-[Ryujinx-Nextendo](https://git.nextendo.network/NextendoNetwork/Ryujinx-Nextendo)
-gets its own, fully independent launcher, `NextendoLauncher`. It shares only
-the emulator-agnostic `Core/` with RyujinxLauncher. Use each launcher only
-with its own emulator: RyujinxLauncher for official Ryujinx, NextendoLauncher
-for Nextendo. Controls, kill combo, hot-plug and profile selection behave the
-same in both.
-
-**Setup**
-
-* Keep Nextendo in **its own folder**, separate from official Ryujinx (both
-  ship as `Ryujinx.exe`).
-* Place `NextendoLauncher.exe` next to Nextendo's `Ryujinx.exe`, or point to
-  it with a `NextendoPath.config` file.
-
-**Data folder: always portable**
-
-Nextendo writes config version 76, which official Ryujinx cannot read. If both
-share a data folder, official Ryujinx renames the file to
-`(invalid) Config.json.<date>.json` and resets every setting.
-
-NextendoLauncher **never uses `%APPDATA%\Ryujinx`**. It uses the folder given
-with `-r` / `--root-data-dir`, otherwise `<Nextendo folder>\portable\`, which
-it creates if missing, so Nextendo itself also starts in portable mode.
-
----
-
-## 🧩 Citron, Citron-Nextendo and Azahar Support
+## 🧩 Citron and Azahar Support
 
 Each emulator has its own, fully independent launcher. They share only the
 emulator-agnostic `Core/`; use each one only with its own emulator.
@@ -256,29 +313,25 @@ emulator-agnostic `Core/`; use each one only with its own emulator.
 | Launcher | Emulator | Binary | Players | Config the launcher edits |
 | :--- | :--- | :--- | :--- | :--- |
 | `CitronLauncher` | [Citron nightly](https://github.com/citron-neo/CI) | `citron.exe` | 1-8 | `user\config\qt-config.ini` |
-| `CitronNextendoLauncher` | [Citron-Nextendo](https://git.nextendo.network/NextendoNetwork/citron-nextendo) | `citron.exe` | 1-8 | `user\config\qt-config.ini` |
 | `AzaharLauncher` | [AzaharPlus](https://github.com/AzaharPlus/AzaharPlus) | `azahar.exe` | 1 | `user\config\qt-config.ini` |
 
 **Setup**
 
-* Keep every emulator in **its own folder**. Both Citron builds ship as
-  `citron.exe`.
+* Keep every emulator in **its own folder**.
 * Place the launcher next to the emulator binary, or point to it with a
-  `<Name>Path.config` file (`CitronPath.config`, `CitronNextendoPath.config`,
-  `AzaharPath.config`).
+  `<Name>Path.config` file (`CitronPath.config`, `AzaharPath.config`).
 * Open the emulator once and map any gamepad in its Controls dialog: that
   mapping is what the launcher re-targets to the pad you assign.
-  * **Citron:** map Player 1 and press OK. That becomes the **RL Default**
-    profile; profiles saved in `user\config\input\` are listed too.
+  * **Citron:** optional for Switch Pro and Xbox pads (see
+    [Joy-Con Profiles](#joy-con-profiles)). Your Player 1 mapping becomes the
+    **RL Default** profile; profiles saved in `user\config\input\` are listed too.
   * **Azahar:** the launcher lists Azahar's own input profiles that use a
     gamepad. The one you pick becomes the active profile and is pointed at
     the assigned pad.
 
 **Data folder: always portable**
 
-These launchers **never use `%APPDATA%`**. Without a `user\` folder next to
-the binary, both Citron builds would share `%APPDATA%\citron` (and the
-Citron-Nextendo zip ships without one). Each launcher creates `user\` when it
+These launchers **never use `%APPDATA%`**. Each launcher creates `user\` when it
 is missing, so the emulator itself also starts in portable mode.
 
 **Azahar needs `SDL2.dll`:** AzaharPlus has SDL built in, so the launcher

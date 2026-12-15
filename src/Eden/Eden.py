@@ -203,7 +203,8 @@ class Eden(Emulator):
     # 4. Writing the launch configuration
     # ------------------------------------------------------------------
     def write_input_config(self, assignments, hardware):
-        Config.write_input(self.config_path, assignments, hardware, self.profiles)
+        Config.write_input(self.config_path, assignments, hardware, self.profiles,
+                           sdl3=self.backend == "SDL3")
 
     # ------------------------------------------------------------------
     # 5. Teardown

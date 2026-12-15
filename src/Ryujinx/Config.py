@@ -147,6 +147,16 @@ JOYCON_PROFILES = {
     },
 }
 
+JOYCON_TYPES = tuple(spec["controller_type"] for spec in JOYCON_PROFILES.values())
+
+# Ryujinx names face buttons by the label on the pad, so the same position is
+# "A" on a Nintendo pad and "B" on an Xbox one. These are Ryujinx's own defaults
+# for each (Ryujinx.Input/InputConfigDefaults.cs). Switch Pro pads get the Xbox
+# one on purpose: A/B and X/Y swapped, as third-party pads in Switch mode need.
+DEFAULT_PROFILE = "RL Default"
+NINTENDO_FACE = {"button_a": "A", "button_b": "B", "button_x": "X", "button_y": "Y"}
+XBOX_FACE = {"button_a": "B", "button_b": "A", "button_x": "Y", "button_y": "X"}
+
 
 # ============================================================================
 # TEMPLATE
@@ -242,7 +252,7 @@ def load_profiles(config_file, template):
     Returns:
         dict: {"display_name": data_dict, ...}
     """
-    profiles = {"RL Default": copy.deepcopy(template)}
+    profiles = {DEFAULT_PROFILE: copy.deepcopy(template)}
 
     profiles_dir = os.path.join(os.path.dirname(config_file), "profiles", "controller")
 
@@ -252,23 +262,63 @@ def load_profiles(config_file, template):
                 with open(filepath, 'r') as f:
                     raw = json.load(f)
                 # Strip fields that write_input() will inject at launch time
+                controller_type = raw.get("controller_type")
                 for key in INJECTED_FIELDS:
                     raw.pop(key, None)
+                if controller_type in JOYCON_TYPES:
+                    raw["controller_type"] = controller_type
                 display_name = os.path.splitext(os.path.basename(filepath))[0]
                 profiles[display_name] = raw
             except Exception as e:
                 log("WARNING", "Skipping corrupted profile", filepath)
                 log("EXCEPTION", "Profile load exception", e)
 
-    # Joy-Con profiles right after "RL Default" (even an on-disk one), built
-    # from it, unless a profile on disk already uses that name
-    default = profiles.pop("RL Default")
-    joycons = {name: _joycon_profile(default, spec)
-               for name, spec in JOYCON_PROFILES.items() if name not in profiles}
-    profiles = {"RL Default": default, **joycons, **profiles}
+    # Joy-Con profiles right after "RL Default" (even an on-disk one), unless a
+    # profile on disk already uses that name. Empty = built at launch by
+    # _resolve(), once the pad it is for is known
+    default = profiles.pop(DEFAULT_PROFILE)
+    joycons = {name: {} for name in JOYCON_PROFILES if name not in profiles}
+    profiles = {DEFAULT_PROFILE: default, **joycons, **profiles}
 
     log("INFO", "Profiles loaded", str(len(profiles)))
     return profiles
+
+
+def _is_nintendo(ryu_id):
+    return "-057e-" in ryu_id.lower()
+
+
+def _is_switch_pro(ryu_id):
+    """Nintendo 057e:2009, also what third-party pads in Switch mode report."""
+    return "-057e-0000-0920-" in ryu_id.lower()
+
+
+def _kind(ryu_id):
+    return _is_nintendo(ryu_id), _is_switch_pro(ryu_id)
+
+
+def _with_face(profile, ryu_id):
+    """Give a stock A/B/X/Y layout the one for this pad; a custom one is kept."""
+    right = profile.get("right_joycon")
+    if isinstance(right, dict) and {k: right.get(k) for k in NINTENDO_FACE} in (NINTENDO_FACE, XBOX_FACE):
+        straight = _is_nintendo(ryu_id) and not _is_switch_pro(ryu_id)
+        right.update(NINTENDO_FACE if straight else XBOX_FACE)
+    return profile
+
+
+def _resolve(name, profiles, ryu_id):
+    """A copy of the selected profile, adapted to the pad with this id."""
+    if profiles[name] and name != DEFAULT_PROFILE:
+        return copy.deepcopy(profiles[name])      # saved by the user in Ryujinx
+    default = copy.deepcopy(profiles[DEFAULT_PROFILE])
+    if name != DEFAULT_PROFILE:
+        return _joycon_profile(_with_face(default, ryu_id), JOYCON_PROFILES[name])
+    # Apart from Switch Pro pads, the user's own mapping only changes on a pad
+    # of another kind than the one it was made on
+    made_on = default.get("id")
+    if _is_switch_pro(ryu_id) or (made_on and _kind(made_on) != _kind(ryu_id)):
+        _with_face(default, ryu_id)
+    return default
 
 
 def _joycon_profile(template, spec):
@@ -354,6 +404,16 @@ def enable_rumble(entry):
             rumble[key] = 1
 
 
+def enable_motion(entry):
+    """Motion on for every assigned pad; a CemuHook (DSU) source is kept."""
+    motion = entry.get("motion")
+    if not isinstance(motion, dict):
+        motion = entry["motion"] = copy.deepcopy(FALLBACK_TEMPLATE["motion"])
+    motion["enable_motion"] = True
+    if not motion.get("sensitivity"):
+        motion["sensitivity"] = 100
+
+
 # ============================================================================
 # WRITING THE LAUNCH CONFIG
 # ============================================================================
@@ -406,12 +466,12 @@ def write_input(config_file, assignments, hardware, profiles, version, backend_s
             continue
 
         # Use the profile selected for this controller
-        profile_data = profiles[assignment["profile_key"]]
+        entry = _resolve(assignment["profile_key"], profiles, matched_hw["ryu_id"])
         log("INFO", f"Saving -> Player {i+1} | {matched_hw['name']} | Profile: {assignment['profile_key']}")
 
-        entry = copy.deepcopy(profile_data)
         entry["id"] = matched_hw["ryu_id"]      # Correct GUID with index
         enable_rumble(entry)
+        enable_motion(entry)
 
         if version == "1.1.1403":
             # Ryujinx (v1.1.1403) knows neither key
@@ -426,8 +486,8 @@ def write_input(config_file, assignments, hardware, profiles, version, backend_s
 
         entry["player_index"] = f"Player{i+1}"
         entry["backend"] = backend_string
-        # On-disk profiles lose controller_type on load, so they stay Pro
-        entry["controller_type"] = profile_data.get("controller_type") or PRO_CONTROLLER
+        # On-disk profiles keep only a single Joy-Con type, any other plays as Pro
+        entry.setdefault("controller_type", PRO_CONTROLLER)
         new_input.append(entry)
 
     # Write updated config
