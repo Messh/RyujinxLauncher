@@ -23,7 +23,7 @@ Gaming PC (Windows)                                        Server
 ## Setup
 
 1. Install Vector: <https://vector.dev/download/>.
-2. Update the launchers (they must write `<Name>Launcher.jsonl`) and start each one once.
+2. Update the launchers (they must write `<Name>Launcher.jsonl`).
 3. Copy the `vector\` folder of this repository to the PC, to a place where it can stay.
 4. Copy `.env.example` to `.env` and fill in `VL_URL`, `VL_USER` and `LOG_ROOTS`
    (folders separated by `;`, subfolders included, no quotes).
@@ -83,6 +83,6 @@ job:retro-launcher emulator:eden file:~"eden-nightly"             # one of two c
 | `vl-test` → no connection | `VL_URL`, network, firewall |
 | `Folder not found` | `LOG_ROOTS` in `.env` |
 | Vector does not start | `vector-status`, `vector-log` |
-| An emulator is missing | `vector-validate` lists the folders watched; start its launcher once and install again |
+| An emulator is missing | `vector-validate` lists the launchers found in each folder of `LOG_ROOTS`; nothing arrives until its launcher has been started once |
 
 `python3 vector/test_vector.py` tests the template on macOS/Linux with a real Vector.

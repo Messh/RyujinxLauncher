@@ -41,7 +41,7 @@ conf = open(os.path.join(HERE, "vector.yaml.tmpl"), encoding="utf-8").read()
 for key, value in {
     "@DATA_DIR@": DATA,
     "@SECRET_COMMAND@": """'/bin/sh', '-c', 'echo "{\\"VL_PASSWORD\\":{\\"value\\":\\"pw\\",\\"error\\":null}}"'""",
-    "@LAUNCHER_LOGS@": f"'{glob_dir}/*Launcher.jsonl'",
+    "@LAUNCHER_LOGS@": f"'{TMP}/missing/logs/*Launcher.jsonl', '{glob_dir}/*Launcher.jsonl'",
     "@EMULATOR_LOGS@": f"'{glob_dir}/*_log.txt', '{glob_dir}/Ryujinx_*.log'",
     "@VL_URL@": f"http://127.0.0.1:{server.server_port}",
     "@VL_USER@": "me",

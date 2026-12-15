@@ -74,22 +74,35 @@ function ConvertTo-Glob([string]$Dir, [string]$Pattern) {
     ConvertTo-YamlText ((($Dir -replace '[\[\]]', '[$0]') -replace '\\', '/') + '/' + $Pattern)
 }
 
-# Folders that hold a <Name>Launcher.log of ours. An emulator without launcher is ignored
+# Where the launchers write their logs, seen from the emulator folder (log_dir() in src/)
+$LogDirs = 'logs', 'user\log', 'User\Logs', 'portable\Logs', 'portable_data\logs'
+
+# The log folders of every launcher, even one never started (Vector waits for the file), plus
+# any folder that already holds one of our logs: a <Name>Path.config puts it somewhere else.
+# An emulator without launcher is ignored
 function Find-LogDirs {
     $roots = @("$($Settings.LOG_ROOTS)".Split(';') | ForEach-Object { $_.Trim() } | Where-Object { $_ })
     if (-not $roots) { throw 'LOG_ROOTS is missing in .env' }
-    foreach ($folder in $roots) {
+    $found = foreach ($folder in $roots) {
         if (-not (Test-Path -LiteralPath $folder -PathType Container)) { throw "Folder not found: $folder" }
+        $files = @(Get-ChildItem -LiteralPath $folder -Recurse -File -Filter '*Launcher.*' -ErrorAction SilentlyContinue)
+        $exes = @($files | Where-Object { $_.Extension -eq '.exe' })
+        Write-Host "$folder : $($exes.Count) launchers"
+        foreach ($exe in $exes) {
+            Write-Host "  $($exe.FullName)"
+            foreach ($dir in $LogDirs) { Join-Path $exe.DirectoryName $dir }
+        }
+        $files | Where-Object { $_.Extension -eq '.log' -and
+            (Get-Content -LiteralPath $_.FullName -TotalCount 1) -match '=== \w+Launcher: ' } |
+            ForEach-Object { $_.DirectoryName }
     }
-    Get-ChildItem -LiteralPath $roots -Recurse -File -Filter '*Launcher.log' -ErrorAction SilentlyContinue |
-        Where-Object { (Get-Content -LiteralPath $_.FullName -TotalCount 1) -match '=== \w+Launcher: ' } |
-        ForEach-Object { $_.DirectoryName } | Sort-Object -Unique
+    $found | Sort-Object -Unique
 }
 
 function Write-Config {
     Assert-Settings
     $dirs = @(Find-LogDirs)
-    if (-not $dirs) { throw "No <Name>Launcher.log in $($Settings.LOG_ROOTS). Start each launcher once first." }
+    if (-not $dirs) { throw "No <Name>Launcher.exe in $($Settings.LOG_ROOTS)." }
     $secretCommand = 'powershell.exe', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
         '-File', $PSCommandPath, 'secret'
     $values = @{
@@ -112,8 +125,7 @@ function Write-Config {
         if ($LASTEXITCODE -ne 0) { throw "Could not set the permissions of $Data" }
     }
     [IO.File]::WriteAllText($Conf, $text)   # UTF-8 without BOM
-    Write-Host "Configuration written: $Conf. Folders watched:"
-    $dirs | ForEach-Object { Write-Host "  $_" }
+    Write-Host "Configuration written: $Conf"
 
     & (Find-Vector) validate --no-environment $Conf
     if ($LASTEXITCODE -ne 0) { throw 'Vector rejected the configuration (see above).' }
@@ -122,7 +134,7 @@ function Write-Config {
 function Send-TestLine {
     Assert-Settings
     $line = @{
-        timestamp = (Get-Date).ToUniversalTime().ToString('o'); message = 'Test line (vector.ps1 vl-test)'
+        timestamp = (Get-Date).ToUniversalTime().ToString('o'); message = 'Test line (vl-test)'
         job = 'retro-launcher'; kind = 'test'; level = 'info'; host = $env:COMPUTERNAME
     } | ConvertTo-Json -Compress
     $login = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("$($Settings.VL_USER):$(Read-Password)"))
