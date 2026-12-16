@@ -104,34 +104,43 @@ TEMPLATE_CACHE_FILE = "RyujinxLauncher-template.json"
 # Vertical: the pad's own left or right half. SL/SR, which a half does not have,
 # take the shoulder buttons of the other half.
 #
-# Horizontal: the buttons keep their names (the D-pad is the D-pad, A is A), so
-# they match what the game shows. SL/SR take the pad's L/R, the Joy-Con's own
-# shoulder buttons move to the triggers, and the pad's left stick drives the
-# Joy-Con's only stick. The game turns that stick a quarter turn, so it is written
-# in the Joy-Con's vertical frame.
+# Horizontal: the game gets a single Joy-Con raw and turns it itself, and it asks
+# for buttons by their position on the turned Joy-Con. So the pad's D-pad (L) or
+# A/B/X/Y (R) press the Joy-Con button that ends up in the same position, and the
+# left stick is written in the Joy-Con's vertical frame:
+#
+#   on the pad   right  bottom  top    left
+#   Joy-Con L    Down   Left    Right  Up
+#   Joy-Con R    X      A       Y      B
+#
+# SL/SR take the pad's L/R, the Joy-Con's own shoulder buttons the triggers.
 #
 # Mapping entries are (section, key) <- (template section, template key): the
 # Joy-Con input takes the pad button the template binds to the source input.
 # ----------------------------------------------------------------------------
 _L, _R = "left_joycon", "right_joycon"
 JOYCON_PROFILES = {
-    "RL Joy-Con (L) Vertical": {
+    "Joy-Con L Vert.": {
         "controller_type": "JoyconLeft",
         "buttons": [
             ((_L, "button_sl"), (_R, "button_r")),
             ((_L, "button_sr"), (_R, "button_zr")),
         ],
     },
-    "RL Joy-Con (R) Vertical": {
+    "Joy-Con R Vert.": {
         "controller_type": "JoyconRight",
         "buttons": [
             ((_R, "button_sl"), (_L, "button_l")),
             ((_R, "button_sr"), (_L, "button_zl")),
         ],
     },
-    "RL Joy-Con (L) Horizontal": {
+    "Joy-Con L Horiz.": {
         "controller_type": "JoyconLeft",
         "buttons": [
+            ((_L, "dpad_down"), (_L, "dpad_right")),
+            ((_L, "dpad_left"), (_L, "dpad_down")),
+            ((_L, "dpad_right"), (_L, "dpad_up")),
+            ((_L, "dpad_up"), (_L, "dpad_left")),
             ((_L, "button_sl"), (_L, "button_l")),
             ((_L, "button_sr"), (_R, "button_r")),
             ((_L, "button_l"), (_L, "button_zl")),
@@ -139,9 +148,13 @@ JOYCON_PROFILES = {
         ],
         "quarter_turns_cw": 1,   # Joy-Con (L) is held rotated counter-clockwise
     },
-    "RL Joy-Con (R) Horizontal": {
+    "Joy-Con R Horiz.": {
         "controller_type": "JoyconRight",
         "buttons": [
+            ((_R, "button_x"), (_R, "button_a")),   # straight layout: A right, B bottom,
+            ((_R, "button_a"), (_R, "button_b")),   # X top, Y left
+            ((_R, "button_y"), (_R, "button_x")),
+            ((_R, "button_b"), (_R, "button_y")),
             ((_R, "button_sl"), (_L, "button_l")),
             ((_R, "button_sr"), (_R, "button_r")),
             ((_R, "button_r"), (_L, "button_zl")),
@@ -300,11 +313,11 @@ def _kind(ryu_id):
     return _is_nintendo(ryu_id), _is_switch_pro(ryu_id)
 
 
-def _with_face(profile, ryu_id):
+def _with_face(profile, ryu_id, swap_pro=True):
     """Give a stock A/B/X/Y layout the one for this pad; a custom one is kept."""
     right = profile.get("right_joycon")
     if isinstance(right, dict) and {k: right.get(k) for k in NINTENDO_FACE} in (NINTENDO_FACE, XBOX_FACE):
-        straight = _is_nintendo(ryu_id) and not _is_switch_pro(ryu_id)
+        straight = _is_nintendo(ryu_id) and not (swap_pro and _is_switch_pro(ryu_id))
         right.update(NINTENDO_FACE if straight else XBOX_FACE)
     return profile
 
@@ -315,7 +328,10 @@ def _resolve(name, profiles, ryu_id):
         return copy.deepcopy(profiles[name])      # saved by the user in Ryujinx
     default = copy.deepcopy(profiles[DEFAULT_PROFILE])
     if name != DEFAULT_PROFILE:
-        return _joycon_profile(_with_face(default, ryu_id), JOYCON_PROFILES[name])
+        spec = JOYCON_PROFILES[name]
+        # Horizontal R is placed by position, which the Switch Pro swap would break
+        by_position = any(key == "button_a" for (_, key), _ in spec["buttons"])
+        return _joycon_profile(_with_face(default, ryu_id, swap_pro=not by_position), spec)
     # Apart from Switch Pro pads, the user's own mapping only changes on a pad
     # of another kind than the one it was made on
     made_on = default.get("id")

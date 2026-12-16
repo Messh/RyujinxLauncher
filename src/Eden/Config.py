@@ -49,11 +49,16 @@ INJECTED_SUFFIXES = ("connected", "type", "profile_name")
 # Vertical: the pad's own left or right half. SL/SR, which a half does not have,
 # take the shoulder buttons of the other half.
 #
-# Horizontal: the buttons keep their names (the D-pad is the D-pad, A is A), so
-# they match what the game shows. SL/SR take the pad's L/R, the Joy-Con's own
-# shoulder buttons move to the triggers, and the pad's left stick drives the
-# Joy-Con's only stick. The game turns that stick a quarter turn, so it is written
-# in the Joy-Con's vertical frame.
+# Horizontal: the game gets a single Joy-Con raw and turns it itself, and it asks
+# for buttons by their position on the turned Joy-Con. So the pad's D-pad (L) or
+# A/B/X/Y (R) press the Joy-Con button that ends up in the same position, and the
+# left stick is written in the Joy-Con's vertical frame:
+#
+#   on the pad   right  bottom  top    left
+#   Joy-Con L    Down   Left    Right  Up
+#   Joy-Con R    X      A       Y      B
+#
+# SL/SR take the pad's L/R, the Joy-Con's own shoulder buttons the triggers.
 #
 # "buttons" is {Joy-Con key: template key whose binding it takes}.
 # ----------------------------------------------------------------------------
@@ -62,30 +67,38 @@ TYPE_KEY = "type"                # carried only by single Joy-Con profiles
 # which every player was a Joy-Con
 TEMPLATE_CACHE_FILE = "EdenLauncher-template.json"
 JOYCON_PROFILES = {
-    "RL Joy-Con (L) Vertical": {
+    "Joy-Con L Vert.": {
         "type": "2",             # Settings::ControllerType::LeftJoycon
         "buttons": {"button_slleft": "button_r", "button_srleft": "button_zr"},
     },
-    "RL Joy-Con (R) Vertical": {
+    "Joy-Con R Vert.": {
         "type": "3",             # Settings::ControllerType::RightJoycon
         "buttons": {"button_slright": "button_l", "button_srright": "button_zl"},
     },
-    "RL Joy-Con (L) Horizontal": {
+    "Joy-Con L Horiz.": {
         "type": "2",             # Settings::ControllerType::LeftJoycon
         "stick": "lstick",
         "turn": "ccw",           # Joy-Con (L) is held rotated counter-clockwise
         "buttons": {
+            "button_ddown": "button_dright",
+            "button_dleft": "button_ddown",
+            "button_dright": "button_dup",
+            "button_dup": "button_dleft",
             "button_slleft": "button_l",
             "button_srleft": "button_r",
             "button_l": "button_zl",
             "button_zl": "button_zr",
         },
     },
-    "RL Joy-Con (R) Horizontal": {
+    "Joy-Con R Horiz.": {
         "type": "3",             # Settings::ControllerType::RightJoycon
         "stick": "rstick",
         "turn": "cw",            # Joy-Con (R) is held rotated clockwise
         "buttons": {
+            "button_x": "button_a",      # straight layout: A right, B bottom,
+            "button_a": "button_b",      # X top, Y left
+            "button_y": "button_x",
+            "button_b": "button_y",
             "button_slright": "button_l",
             "button_srright": "button_r",
             "button_r": "button_zl",
@@ -381,7 +394,10 @@ def _resolve(name, profiles, guid, sdl3):
         default = _with_face(default, swapped=pro)
     if name == DEFAULT_PROFILE:
         return default
-    return _joycon_profile(default, JOYCON_PROFILES[name])
+    spec = JOYCON_PROFILES[name]
+    if "button_a" in spec["buttons"]:    # placed by position, which the swap would break
+        default = _with_face(default, swapped=False)
+    return _joycon_profile(default, spec)
 
 
 def _joycon_profile(template, spec):

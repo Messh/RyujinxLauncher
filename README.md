@@ -84,10 +84,10 @@ The launcher lets you pick a **controller profile** (button mappings, deadzone, 
 | Profile | Description |
 | :--- | :--- |
 | **RL Default** | The controller mapping template from your existing `Config.json`. This is selected by default. |
-| **RL Joy-Con (L) Vertical** | A **left Joy-Con held upright**: the left half of your pad. |
-| **RL Joy-Con (R) Vertical** | A **right Joy-Con held upright**: the right half of your pad. |
-| **RL Joy-Con (L) Horizontal** | A **left Joy-Con held sideways**, for games where each player holds one that way (e.g. Super Mario Party). |
-| **RL Joy-Con (R) Horizontal** | A **right Joy-Con held sideways**. |
+| **Joy-Con L Vert.** | A **left Joy-Con held upright**: the left half of your pad. |
+| **Joy-Con R Vert.** | A **right Joy-Con held upright**: the right half of your pad. |
+| **Joy-Con L Horiz.** | A **left Joy-Con held sideways**, for games where each player holds one that way (e.g. Super Mario Party). |
+| **Joy-Con R Horiz.** | A **right Joy-Con held sideways**. |
 | **Custom Profiles** | Any `.json` files saved in Ryujinx's `profiles/controller/` directory. |
 
 ### Creating Profiles
@@ -106,7 +106,7 @@ Profile choices are remembered per controller (by HID path), so reconnecting the
 
 ### Joy-Con Profiles
 
-The four **RL Joy-Con** profiles are available in every Switch launcher (Ryujinx,
+The four **Joy-Con** profiles are available in every Switch launcher (Ryujinx,
 Citron, Eden, yuzu) and turn the pad into one Joy-Con. To use one: assign the pad
 with `Ⓐ`, press `Ⓧ`, choose the profile with `D-pad ◄ ►` and confirm with `Ⓐ`.
 
@@ -114,7 +114,7 @@ with `Ⓐ`, press `Ⓧ`, choose the profile with `D-pad ◄ ►` and confirm wit
 
 Each profile is the matching half of your pad, with every button in its usual place:
 
-| | RL Joy-Con (L) Vertical | RL Joy-Con (R) Vertical |
+| | Joy-Con L Vert. | Joy-Con R Vert. |
 | :--- | :--- | :--- |
 | Stick and its click | Left stick | Right stick |
 | Buttons | D-pad | `A` `B` `X` `Y` |
@@ -130,13 +130,17 @@ quarter turn off, like the real thing: use the **Horizontal** ones.
 
 **Horizontal**
 
-The buttons are the ones the game names: D-pad for the left Joy-Con, `A` `B` `X`
-`Y` for the right one. The stick is turned for you, so up is up.
+Everything goes by **position**, like on a Joy-Con held sideways: if the game shows
+the right button, press the right one on your pad (D-pad for the left Joy-Con, `A`
+`B` `X` `Y` buttons for the right one). The stick is turned too, so up is up.
 
-| | RL Joy-Con (L) Horizontal | RL Joy-Con (R) Horizontal |
+| | Joy-Con L Horiz. | Joy-Con R Horiz. |
 | :--- | :--- | :--- |
 | Stick and its click | Left stick | Left stick |
-| Buttons | D-pad | `A` `B` `X` `Y` |
+| Right button | D-pad `►` (its `▼`) | Right face button (its `X`) |
+| Bottom button | D-pad `▼` (its `◄`) | Bottom face button (its `A`) |
+| Top button | D-pad `▲` (its `►`) | Top face button (its `Y`) |
+| Left button | D-pad `◄` (its `▲`) | Left face button (its `B`) |
 | **SL** / **SR** | `L` / `R` | `L` / `R` |
 | Joy-Con's own shoulder and trigger | `ZL` / `ZR` (its `L` / `ZL`) | `ZL` / `ZR` (its `R` / `ZR`) |
 | Menu button | `−` | `+` |
@@ -145,7 +149,7 @@ On an Xbox pad, `L`/`R` are `LB`/`RB`, `ZL`/`ZR` are `LT`/`RT`, `−` is View an
 is `☰` Menu. Motion uses the pad's gyroscope (Xbox pads have none).
 
 **`A`/`B` and `X`/`Y` are swapped on Switch Pro pads**, in RL Default and in the
-Joy-Con profiles, so a third-party pad in Switch mode with Xbox-style lettering
+vertical Joy-Con profiles (the horizontal ones go by position), so a third-party pad in Switch mode with Xbox-style lettering
 (e.g. GameSir Cyclone 2) plays by position. Any pad that reports itself as a
 Switch Pro Controller (`057e:2009`) is affected, Nintendo's own included: there,
 the launcher cannot tell them apart, and the letters in the tables end up in the
@@ -164,7 +168,7 @@ buttons in the emulator, the profiles follow your RL Default instead.
 * A pad in Switch mode (e.g. GameSir Cyclone 2) counts as a Switch Pro
   Controller. Two identical ones are told apart by connection order.
 * The emulator's Controls window does not show the launcher's profile name: the
-  **RL** profiles exist only in the launcher. Check the controller type (**Left
+  built-in profiles exist only in the launcher. Check the controller type (**Left
   Joycon** / **Right Joycon**) and the input device (**Nintendo Switch Pro
   Controller**) instead. **Any** there means the pad was not matched.
 * Keep **Enable raw input** off and the emulator's own **Pro Controller driver**
