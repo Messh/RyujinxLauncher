@@ -46,57 +46,54 @@ INJECTED_SUFFIXES = ("connected", "type", "profile_name")
 # ----------------------------------------------------------------------------
 # Single Joy-Con profiles, derived from "RL Default"
 #
-# A single Joy-Con reaches the game raw (hid_core npad.cpp keeps only one side's
-# buttons and stick, nothing rotated); the game itself turns it sideways. So a
-# pad that plays as a sideways Joy-Con must press the Joy-Con's own buttons and
-# feed its stick in the Joy-Con's vertical frame:
+# Vertical: the pad's own left or right half. SL/SR, which a half does not have,
+# take the shoulder buttons of the other half.
 #
-#   sideways     east  south  north  west   SL  SR
-#   Joy-Con (L)  Down  Left   Right  Up     -   -
-#   Joy-Con (R)  X     A      Y      B      -   -
+# Horizontal: the buttons keep their names (the D-pad is the D-pad, A is A), so
+# they match what the game shows. SL/SR take the pad's L/R, the Joy-Con's own
+# shoulder buttons move to the triggers, and the pad's left stick drives the
+# Joy-Con's only stick. The game turns that stick a quarter turn, so it is written
+# in the Joy-Con's vertical frame.
 #
-# Each entry is {Joy-Con key: template key whose binding it takes}. The pad's
-# left stick drives the Joy-Con's only stick, rotated a quarter turn.
+# "buttons" is {Joy-Con key: template key whose binding it takes}.
 # ----------------------------------------------------------------------------
 TYPE_KEY = "type"                # carried only by single Joy-Con profiles
 # Last "RL Default" taken from a Pro Controller player, for launches after
 # which every player was a Joy-Con
 TEMPLATE_CACHE_FILE = "EdenLauncher-template.json"
 JOYCON_PROFILES = {
-    "RL Joy-Con (L)": {
+    "RL Joy-Con (L) Vertical": {
+        "type": "2",             # Settings::ControllerType::LeftJoycon
+        "buttons": {"button_slleft": "button_r", "button_srleft": "button_zr"},
+    },
+    "RL Joy-Con (R) Vertical": {
+        "type": "3",             # Settings::ControllerType::RightJoycon
+        "buttons": {"button_slright": "button_l", "button_srright": "button_zl"},
+    },
+    "RL Joy-Con (L) Horizontal": {
         "type": "2",             # Settings::ControllerType::LeftJoycon
         "stick": "lstick",
         "turn": "ccw",           # Joy-Con (L) is held rotated counter-clockwise
         "buttons": {
-            "button_ddown": "button_a",
-            "button_dleft": "button_b",
-            "button_dright": "button_x",
-            "button_dup": "button_y",
             "button_slleft": "button_l",
             "button_srleft": "button_r",
             "button_l": "button_zl",
             "button_zl": "button_zr",
-            "button_minus": "button_plus",
         },
     },
-    "RL Joy-Con (R)": {
+    "RL Joy-Con (R) Horizontal": {
         "type": "3",             # Settings::ControllerType::RightJoycon
         "stick": "rstick",
         "turn": "cw",            # Joy-Con (R) is held rotated clockwise
         "buttons": {
-            "button_x": "button_a",
-            "button_a": "button_b",
-            "button_y": "button_x",
-            "button_b": "button_y",
             "button_slright": "button_l",
             "button_srright": "button_r",
             "button_r": "button_zl",
-            "button_zr": "button_zr",
             "button_rstick": "button_lstick",
         },
     },
 }
-JOYCON_TYPES = tuple(spec["type"] for spec in JOYCON_PROFILES.values())
+JOYCON_TYPES = ("2", "3")
 
 # Vibration: global switch plus per-player switch and strength (percent)
 VIBRATION_KEY = "vibration_enabled"
@@ -161,16 +158,15 @@ def _is_sdl_profile(profile):
 
 def _is_joycon_mapping(profile):
     """
-    True for bindings written by a built-in Joy-Con profile, whatever the slot's
+    True for bindings written by a built-in horizontal profile, whatever the slot's
     type says: the emulator can turn that player into a Pro Controller and save it
-    so. A/B/X/Y are not compared, _with_face() may have swapped them since.
+    so.
     """
     def same(buttons):
-        pairs = [(t, s) for t, s in buttons.items()
-                 if s not in buttons and s not in ("button_a", "button_b", "button_x", "button_y")]
+        pairs = [(t, s) for t, s in buttons.items() if s not in buttons]
         return all("engine:sdl" in profile.get(s, "") and profile.get(t) == profile[s]
                    for t, s in pairs)
-    return any(same(spec["buttons"]) for spec in JOYCON_PROFILES.values())
+    return any(same(spec["buttons"]) for spec in JOYCON_PROFILES.values() if "turn" in spec)
 
 
 def read_controls(config_file):
@@ -389,13 +385,13 @@ def _resolve(name, profiles, guid, sdl3):
 
 
 def _joycon_profile(template, spec):
-    """A copy of `template` that plays as a sideways single Joy-Con."""
+    """A copy of `template` that plays as a single Joy-Con."""
     profile = dict(template)
     profile[TYPE_KEY] = spec["type"]
     for target, source in spec["buttons"].items():
         if source in template:
             profile[target] = template[source]
-    if "lstick" in template:
+    if "turn" in spec and "lstick" in template:
         profile[spec["stick"]] = _turn_stick(template["lstick"], spec["turn"])
     return profile
 

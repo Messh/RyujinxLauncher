@@ -83,8 +83,10 @@ The launcher lets you pick a **controller profile** (button mappings, deadzone, 
 | Profile | Description |
 | :--- | :--- |
 | **RL Default** | The controller mapping template from your existing `Config.json`. This is selected by default. |
-| **RL Joy-Con (L)** | RL Default turned into a **single left Joy-Con held sideways** (for games where each player uses one Joy-Con). |
-| **RL Joy-Con (R)** | RL Default turned into a **single right Joy-Con held sideways**. |
+| **RL Joy-Con (L) Vertical** | A **left Joy-Con held upright**: the left half of your pad. |
+| **RL Joy-Con (R) Vertical** | A **right Joy-Con held upright**: the right half of your pad. |
+| **RL Joy-Con (L) Horizontal** | A **left Joy-Con held sideways**, for games where each player holds one that way (e.g. Super Mario Party). |
+| **RL Joy-Con (R) Horizontal** | A **right Joy-Con held sideways**. |
 | **Custom Profiles** | Any `.json` files saved in Ryujinx's `profiles/controller/` directory. |
 
 ### Creating Profiles
@@ -103,53 +105,45 @@ Profile choices are remembered per controller (by HID path), so reconnecting the
 
 ### Joy-Con Profiles
 
-**RL Joy-Con (L)** and **RL Joy-Con (R)** are available in every Switch launcher
-(Ryujinx, Citron, Eden, yuzu) and turn the pad into one Joy-Con held
-**sideways**. To use one: assign the pad with `Ⓐ`, press `Ⓧ`, choose the profile
-with `D-pad ◄ ►` and confirm with `Ⓐ`.
+The four **RL Joy-Con** profiles are available in every Switch launcher (Ryujinx,
+Citron, Eden, yuzu) and turn the pad into one Joy-Con. To use one: assign the pad
+with `Ⓐ`, press `Ⓧ`, choose the profile with `D-pad ◄ ►` and confirm with `Ⓐ`.
 
-The tables show which button to press on your pad for each Joy-Con button.
+**Vertical**
 
-**RL Joy-Con (L)**
+Each profile is the matching half of your pad, with every button in its usual place:
 
-| Joy-Con (L) button | Switch Pro Controller | Xbox controller |
+| | RL Joy-Con (L) Vertical | RL Joy-Con (R) Vertical |
 | :--- | :--- | :--- |
-| **L** | `ZL` | `LT` |
-| **ZL** | `ZR` | `RT` |
-| **SL** | `L` | `LB` |
-| **SR** | `R` | `RB` |
-| `▼` (right button when sideways) | `B` | `B` |
-| `◄` (bottom button when sideways) | `A` | `A` |
-| `►` (top button when sideways) | `Y` | `Y` |
-| `▲` (left button when sideways) | `X` | `X` |
-| `−` | `+` | `☰` Menu |
-| Stick | Left stick | Left stick |
-| Stick click | Left stick click | Left stick click |
-| Capture (not in Ryujinx) | Capture | Not assigned |
-| Motion | Pad's gyroscope | Not available |
+| Stick and its click | Left stick | Right stick |
+| Buttons | D-pad | `A` `B` `X` `Y` |
+| Shoulder and trigger | `L` / `ZL` | `R` / `ZR` |
+| Menu button | `−` | `+` |
+| **SL** / **SR** | `R` / `ZR` | `L` / `ZL` |
 
-**RL Joy-Con (R)**
+`SL`/`SR` do not exist on a pad, so they use the shoulder buttons of the other
+half, which is otherwise unused.
 
-| Joy-Con (R) button | Switch Pro Controller | Xbox controller |
+In a game that expects the Joy-Con sideways, these profiles make the stick act a
+quarter turn off, like the real thing: use the **Horizontal** ones.
+
+**Horizontal**
+
+The buttons are the ones the game names: D-pad for the left Joy-Con, `A` `B` `X`
+`Y` for the right one. The stick is turned for you, so up is up.
+
+| | RL Joy-Con (L) Horizontal | RL Joy-Con (R) Horizontal |
 | :--- | :--- | :--- |
-| **R** | `ZL` | `LT` |
-| **ZR** | `ZR` | `RT` |
-| **SL** | `L` | `LB` |
-| **SR** | `R` | `RB` |
-| `X` (right button when sideways) | `B` | `B` |
-| `A` (bottom button when sideways) | `A` | `A` |
-| `Y` (top button when sideways) | `Y` | `Y` |
-| `B` (left button when sideways) | `X` | `X` |
-| `+` | `+` | `☰` Menu |
-| `HOME` (not in Ryujinx) | `HOME` | Guide (Xbox button) |
-| Stick | Left stick | Left stick |
-| Stick click | Left stick click | Left stick click |
-| Motion | Pad's gyroscope | Not available |
+| Stick and its click | Left stick | Left stick |
+| Buttons | D-pad | `A` `B` `X` `Y` |
+| **SL** / **SR** | `L` / `R` | `L` / `R` |
+| Joy-Con's own shoulder and trigger | `ZL` / `ZR` (its `L` / `ZL`) | `ZL` / `ZR` (its `R` / `ZR`) |
+| Menu button | `−` | `+` |
 
-`SL`/`SR` get the pad's `L`/`R` because they are the shoulder buttons of a
-sideways Joy-Con. No pad button does two things at once.
+On an Xbox pad, `L`/`R` are `LB`/`RB`, `ZL`/`ZR` are `LT`/`RT`, `−` is View and `+`
+is `☰` Menu. Motion uses the pad's gyroscope (Xbox pads have none).
 
-**`A`/`B` and `X`/`Y` are swapped on Switch Pro pads**, in RL Default and in both
+**`A`/`B` and `X`/`Y` are swapped on Switch Pro pads**, in RL Default and in the
 Joy-Con profiles, so a third-party pad in Switch mode with Xbox-style lettering
 (e.g. GameSir Cyclone 2) plays by position. Any pad that reports itself as a
 Switch Pro Controller (`057e:2009`) is affected, Nintendo's own included: there,
@@ -186,8 +180,7 @@ buttons in the emulator, the profiles follow your RL Default instead.
 **Your own Joy-Con profiles**
 
 A profile you saved in the emulator as a **left** or **right Joy-Con** keeps that
-type and its own buttons, without any rotation. Use one for games played with the
-Joy-Con **upright**. Check that `SL`/`SR` do not share a button with `L`/`R`: the
+type and its own buttons, without any rotation. Check that `SL`/`SR` do not share a button with `L`/`R`: the
 emulators' own defaults do that. A profile saved with one of the built-in names
 replaces it.
 

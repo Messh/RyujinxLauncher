@@ -101,53 +101,56 @@ TEMPLATE_CACHE_FILE = "RyujinxLauncher-template.json"
 # ----------------------------------------------------------------------------
 # Single Joy-Con profiles, derived from "RL Default"
 #
-# A single Joy-Con reaches the game raw (HLE NpadDevices only sets its style,
-# nothing is rotated); the game itself turns it sideways. So a pad that plays
-# as a sideways Joy-Con must press the Joy-Con's own buttons and feed its stick
-# in the Joy-Con's vertical frame:
+# Vertical: the pad's own left or right half. SL/SR, which a half does not have,
+# take the shoulder buttons of the other half.
 #
-#   sideways     east  south  north  west
-#   Joy-Con (L)  Down  Left   Right  Up
-#   Joy-Con (R)  X     A      Y      B
+# Horizontal: the buttons keep their names (the D-pad is the D-pad, A is A), so
+# they match what the game shows. SL/SR take the pad's L/R, the Joy-Con's own
+# shoulder buttons move to the triggers, and the pad's left stick drives the
+# Joy-Con's only stick. The game turns that stick a quarter turn, so it is written
+# in the Joy-Con's vertical frame.
 #
 # Mapping entries are (section, key) <- (template section, template key): the
 # Joy-Con input takes the pad button the template binds to the source input.
-# The pad's left stick drives the Joy-Con's only stick, a quarter turn rotated.
 # ----------------------------------------------------------------------------
 _L, _R = "left_joycon", "right_joycon"
 JOYCON_PROFILES = {
-    "RL Joy-Con (L)": {
+    "RL Joy-Con (L) Vertical": {
         "controller_type": "JoyconLeft",
         "buttons": [
-            ((_L, "dpad_down"), (_R, "button_a")),
-            ((_L, "dpad_left"), (_R, "button_b")),
-            ((_L, "dpad_right"), (_R, "button_x")),
-            ((_L, "dpad_up"), (_R, "button_y")),
+            ((_L, "button_sl"), (_R, "button_r")),
+            ((_L, "button_sr"), (_R, "button_zr")),
+        ],
+    },
+    "RL Joy-Con (R) Vertical": {
+        "controller_type": "JoyconRight",
+        "buttons": [
+            ((_R, "button_sl"), (_L, "button_l")),
+            ((_R, "button_sr"), (_L, "button_zl")),
+        ],
+    },
+    "RL Joy-Con (L) Horizontal": {
+        "controller_type": "JoyconLeft",
+        "buttons": [
             ((_L, "button_sl"), (_L, "button_l")),
             ((_L, "button_sr"), (_R, "button_r")),
             ((_L, "button_l"), (_L, "button_zl")),
             ((_L, "button_zl"), (_R, "button_zr")),
-            ((_L, "button_minus"), (_R, "button_plus")),
         ],
         "quarter_turns_cw": 1,   # Joy-Con (L) is held rotated counter-clockwise
     },
-    "RL Joy-Con (R)": {
+    "RL Joy-Con (R) Horizontal": {
         "controller_type": "JoyconRight",
         "buttons": [
-            ((_R, "button_x"), (_R, "button_a")),
-            ((_R, "button_a"), (_R, "button_b")),
-            ((_R, "button_y"), (_R, "button_x")),
-            ((_R, "button_b"), (_R, "button_y")),
             ((_R, "button_sl"), (_L, "button_l")),
             ((_R, "button_sr"), (_R, "button_r")),
             ((_R, "button_r"), (_L, "button_zl")),
-            ((_R, "button_zr"), (_R, "button_zr")),
         ],
         "quarter_turns_cw": 3,   # Joy-Con (R) is held rotated clockwise
     },
 }
 
-JOYCON_TYPES = tuple(spec["controller_type"] for spec in JOYCON_PROFILES.values())
+JOYCON_TYPES = ("JoyconLeft", "JoyconRight")
 
 # Ryujinx names face buttons by the label on the pad, so the same position is
 # "A" on a Nintendo pad and "B" on an Xbox one. These are Ryujinx's own defaults
@@ -322,7 +325,7 @@ def _resolve(name, profiles, ryu_id):
 
 
 def _joycon_profile(template, spec):
-    """A copy of `template` that plays as a sideways single Joy-Con."""
+    """A copy of `template` that plays as a single Joy-Con."""
     profile = copy.deepcopy(template)
     profile["controller_type"] = spec["controller_type"]
 
@@ -330,6 +333,9 @@ def _joycon_profile(template, spec):
         source = template.get(src_section)
         if isinstance(source, dict) and src_key in source:
             profile.setdefault(section, {})[key] = source[src_key]
+
+    if "quarter_turns_cw" not in spec:
+        return profile           # vertical: each half keeps its own stick
 
     left = copy.deepcopy(template.get("left_joycon_stick") or {"joystick": "Left"})
     if spec["controller_type"] == "JoyconRight":
