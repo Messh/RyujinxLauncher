@@ -47,6 +47,7 @@ class Yuzu(Emulator):
     """yuzu (Nintendo Switch emulator)."""
 
     name = "Yuzu"
+    switch_pads = True
 
     def __init__(self):
         super().__init__()

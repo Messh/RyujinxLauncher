@@ -549,7 +549,7 @@ class LauncherUi:
         Display a modal alert dialog.
 
         Args:
-            mode (str): Alert type - "LAUNCH", "EXIT", or "KILL_CONFIRM"
+            mode (str): Alert type - "LAUNCH", "EXIT", "UNSUPPORTED_PAD" or "KILL_CONFIRM"
         """
         self.alert_mode = mode
 
@@ -594,6 +594,17 @@ class LauncherUi:
             self._alert_buttons(box, [
                 ("Ⓐ YES", COLOR['NEON_BLUE']),
                 ("Ⓑ NO", COLOR['NEON_RED']),
+            ])
+
+        elif mode == "UNSUPPORTED_PAD":
+            # ================================================================
+            # SWITCH PRO CONTROLLER ON A NON-SWITCH EMULATOR
+            # ================================================================
+            self._alert_title(box, "⚠️ NOT SUPPORTED", COLOR['ALERT_YELLOW'])
+            self._alert_text(box, "A player uses a Switch Pro Controller.\nUse an Xbox controller instead.")
+            self._alert_buttons(box, [
+                ("Ⓐ EXIT", COLOR['NEON_BLUE']),
+                ("Ⓑ BACK", COLOR['NEON_RED']),
             ])
 
         elif mode == "KILL_CONFIRM":

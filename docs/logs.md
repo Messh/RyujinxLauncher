@@ -58,6 +58,7 @@ The emulator's do not, and their `_time` is when Vector read them.
 | --- | --- |
 | `start` | version, os |
 | `player` | player, controller, profile (one per player, when launching) |
+| `unsupported_pad` | controller (launch stopped: a player uses a Switch Pro Controller outside a Switch emulator) |
 | `launch` | players |
 | `end` | result (ok/failed/killed), exit_code, duration_s, error |
 

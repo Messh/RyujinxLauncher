@@ -52,6 +52,7 @@ class Eden(Emulator):
     """Eden (Nintendo Switch emulator, yuzu fork)."""
 
     name = "Eden"
+    switch_pads = True
 
     def __init__(self):
         super().__init__()

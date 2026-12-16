@@ -39,6 +39,7 @@ class Citron(Emulator):
     """Citron nightly (Nintendo Switch emulator, yuzu fork)."""
 
     name = "Citron"
+    switch_pads = True
 
     def __init__(self):
         super().__init__()

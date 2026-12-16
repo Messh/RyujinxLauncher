@@ -26,6 +26,7 @@ class Ryujinx(Emulator):
     """Ryujinx (Nintendo Switch emulator)."""
 
     name = "Ryujinx"
+    switch_pads = True
 
     def __init__(self):
         super().__init__()

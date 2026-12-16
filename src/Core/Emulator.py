@@ -40,6 +40,7 @@ class Emulator:
 
     name = "Emulator"   # branding: window title, "<Name>Path.config", log filename
     max_players = 8     # player slots the emulator supports (1-8)
+    switch_pads = False # True = Switch Pro Controllers allowed (Switch emulators only)
 
     def __init__(self):
         self.dir = None

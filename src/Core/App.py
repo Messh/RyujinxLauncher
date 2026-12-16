@@ -22,6 +22,10 @@ from .Ui import COLOR, COLOR_POOL, LauncherUi
 MAX_PLAYERS = 8
 POLL_INTERVAL_MS = 16
 
+# (vendor, product) as they appear in an SDL GUID: Switch Pro, Switch 2 Pro.
+# Third-party pads in Switch mode report the first one too.
+SWITCH_PRO_IDS = (("7e05", "0920"), ("7e05", "6920"))
+
 
 class LauncherApp:
     """
@@ -84,7 +88,7 @@ class LauncherApp:
         elif self.ui.alert_mode == "EXIT":
             self.emu.cleanup()
             self.root.destroy()
-        elif self.ui.alert_mode == "KILL_CONFIRM":
+        elif self.ui.alert_mode in ("KILL_CONFIRM", "UNSUPPORTED_PAD"):
             self.kill_and_quit()
 
     def handle_esc_key(self):
@@ -281,6 +285,8 @@ class LauncherApp:
                             elif self.ui.alert_mode == "EXIT":
                                 self.emu.cleanup()
                                 self.root.destroy()
+                            elif self.ui.alert_mode == "UNSUPPORTED_PAD":
+                                self.kill_and_quit()
                         elif button == sdl.SDL_CONTROLLER_BUTTON_B:
                             self.ui.close_alert()
 
@@ -595,6 +601,18 @@ class LauncherApp:
         else:
             self.force_launch()
 
+    def _has_unsupported_pad(self, hardware):
+        """True if a player uses a Switch Pro Controller outside a Switch emulator."""
+        if self.emu.switch_pads:
+            return False
+        assigned = {a["path"] for a in self.assignments}
+        names = [hw["name"] for hw in hardware if hw["path"] in assigned
+                 and (hw["guid"][8:12].lower(), hw["guid"][16:20].lower()) in SWITCH_PRO_IDS]
+        for name in names:
+            log("ERROR", f"Launch stopped: {self.emu.name} does not support {name}")
+            event("unsupported_pad", f"{self.emu.name} does not support {name}", "error", controller=name)
+        return bool(names)
+
     def force_launch(self):
         """
         Write the controller configuration and start the emulator.
@@ -602,7 +620,11 @@ class LauncherApp:
         Any command-line arguments (e.g. a game path from Playnite) are passed
         straight through.
         """
-        self.emu.write_input_config(self.assignments, self.scan_hardware())
+        hardware = self.scan_hardware()
+        if self._has_unsupported_pad(hardware):
+            self.ui.show_alert("UNSUPPORTED_PAD")
+            return
+        self.emu.write_input_config(self.assignments, hardware)
 
         cmd_args = self.emu.command(sys.argv)
         log("INFO", "Launching", str(cmd_args))

@@ -43,6 +43,7 @@ While you *can* run this launcher directly to set up your controllers before lau
 * **Controller Profile Selection:** Switch between saved controller profiles (button mappings, deadzone settings, etc.) directly from the launcher UI using only your gamepad — no need to open Ryujinx settings.
 * **Visual Identity:** Controllers are assigned persistent, unique pastel colors for easy identification.
 * **Side-Rail Interface:** Clean, high-contrast UI with visual indicators for active status.
+* **Xbox Pads Only Outside Switch Emulators:** Only the Ryujinx, Eden, Citron and yuzu launchers accept a Switch Pro Controller (or a pad in Switch mode). Any other launcher shows a warning instead of starting the game when an assigned player uses one. Connecting it without assigning it is fine.
 * **Hot-Plug Support:** Connect or disconnect controllers in real-time with automatic reconnection.
 * **Emergency Kill Combo:** Hold **Back** + **L** + **R** (Select + LB + RB) on *any* connected controller to force-kill the emulator if it freezes.
 * **Smart Persistence:** Uses HID paths to remember specific controllers even if they reconnect in a different order.
@@ -360,7 +361,7 @@ None of them ever uses `%APPDATA%` or `Documents`.
   input source (Automatic Mapping works). That mapping is the **RL Default**
   profile; profiles in `inputprofiles\` are listed too.
 * With an XInput mapping, Xbox-style pads are written as `XInput-<slot>`;
-  any other pad (DualShock, Switch...) is written as `SDL-N` with the button
+  any other pad (DualShock...) is written as `SDL-N` with the button
   names translated, so mixing controller types still works.
 * Both name a pad `SDL-N`, where N is the player index SDL gives it. The
   launcher loads the emulator's own `SDL3.dll` and the same SDL hints
