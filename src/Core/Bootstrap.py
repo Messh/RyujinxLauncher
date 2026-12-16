@@ -18,7 +18,7 @@ from .Log import event, init_log, log
 from .Paths import base_dir
 from .Sdl import load_sdl
 
-LAUNCHER_VERSION = "1.3.23"
+LAUNCHER_VERSION = "1.3.24"
 
 
 def run(emulator):
